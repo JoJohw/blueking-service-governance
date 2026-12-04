@@ -32,8 +32,21 @@
           @update:current-apm="getEnvApm"
         />
       </div>
+      <BkmsException
+        v-if="!apmAllowed"
+        class="large-exception"
+        scene="part"
+        type="403"
+      >
+        <template #description>
+          <div class="bkms-text-title text-[24px]">{{ $t('你没有查看观测数据的权限') }}</div>
+          <div class="bkms-text-body text-[14px] leading-[22px] mt-[16px]">
+            {{ $t('请联系空间管理员，在角色权限中勾选「查看观测数据」') }}
+          </div>
+        </template>
+      </BkmsException>
       <MonitorIframe
-        v-if="currentApm && iframeUrl"
+        v-else-if="currentApm && iframeUrl"
         class="flex-1 min-h-0 bkms-bg-card shadow-[0_2px_4px_0_var(--bkms-shadow-card)] rounded-bkms-card overflow-hidden"
         :url="iframeUrl"
         @route-change="handleRouteChange"
@@ -50,6 +63,7 @@
   import { type ApmQueryParams, DEFAULT_APM_CONFIG } from '~/common/const';
   import MonitorIframe from '~/components/monitor-iframe.vue';
   import { useMonitorIframe } from '~/composables/use-monitor-iframe';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useUrlQuerySync } from '~/composables/use-url-query-sync';
   import { useEnvDetailStore } from '~/stores/env-detail';
 
@@ -68,6 +82,8 @@
     ++buildUrlSeq;
   });
   const { buildIframeUrl } = useMonitorIframe('application', { apm_submenu: 0, needMenu: false });
+  const { canViewApmIn } = useSpaceRolePermission();
+  const apmAllowed = computed(() => canViewApmIn(currentEnv.value));
 
   const { fields } = useUrlQuerySync({
     apmQuery: {

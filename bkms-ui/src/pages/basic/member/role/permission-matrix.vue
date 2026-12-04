@@ -44,6 +44,7 @@
       </template>
     </TableColumn>
     <TableColumn
+      class-name="last:bg-[blue]"
       field="operation"
       :label="$t('操作')"
     >
@@ -58,13 +59,13 @@
       <template #default="{ row }">
         <Done
           v-if="row.admin"
-          :fill="curColumn === 'admin' ? 'var(--bkms-success-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'admin' ? 'var(--bkms-success-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="24"
         />
         <Error
           v-else
-          :fill="curColumn === 'admin' ? 'var(--bkms-danger-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'admin' ? 'var(--bkms-danger-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="18"
         />
@@ -77,13 +78,13 @@
       <template #default="{ row }">
         <Done
           v-if="row.developer"
-          :fill="curColumn === 'developer' ? 'var(--bkms-success-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'developer' ? 'var(--bkms-success-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="24"
         />
         <Error
           v-else
-          :fill="curColumn === 'developer' ? 'var(--bkms-danger-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'developer' ? 'var(--bkms-danger-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="18"
         />
@@ -96,13 +97,13 @@
       <template #default="{ row }">
         <Done
           v-if="row.sre"
-          :fill="curColumn === 'sre' ? 'var(--bkms-success-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'sre' ? 'var(--bkms-success-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="24"
         />
         <Error
           v-else
-          :fill="curColumn === 'sre' ? 'var(--bkms-danger-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'sre' ? 'var(--bkms-danger-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="18"
         />
@@ -115,13 +116,13 @@
       <template #default="{ row }">
         <Done
           v-if="row.operator"
-          :fill="curColumn === 'operator' ? 'var(--bkms-success-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'operator' ? 'var(--bkms-success-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="24"
         />
         <Error
           v-else
-          :fill="curColumn === 'operator' ? 'var(--bkms-danger-2)' : 'var(--bkms-text-disabled)'"
+          :fill="curColumn === 'operator' ? 'var(--bkms-danger-2)' : 'var(--bkms-neutral-4)'"
           :height="26"
           :width="18"
         />
@@ -130,12 +131,12 @@
   </Table>
 </template>
 <script setup lang="ts">
-  import { ref, watch } from 'vue';
+  import { computed, ref, watch } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
   import { Done, Error } from 'bkui-vue/lib/icon';
-
-  import { PERMISSION_LIST } from './permission-list';
+  import { PERMISSION_LIST } from '~/common/permissions';
+  import { spaceRolesState } from '~/composables/use-space-roles';
 
   interface IColumn {
     field: string;
@@ -166,14 +167,20 @@
 
   const emits = defineEmits<IEmits>();
 
-  const tableData = ref<Row[]>(PERMISSION_LIST);
+  const tableData = computed<Row[]>(() =>
+    PERMISSION_LIST.filter(item => spaceRolesState.permissions.includes(item.key)),
+  );
 
-  // 合并单元格配置
-  const mergeCellsConfig = ref<MergeCells[]>([
-    { row: 0, col: 0, rowspan: 4, colspan: 1 },
-    { row: 4, col: 0, rowspan: 4, colspan: 1 },
-    { row: 8, col: 0, rowspan: 5, colspan: 1 },
-  ]);
+  // 「资源类型」列按连续相同的资源合并，跟着权限清单走，增删权限项不用改这里
+  const mergeCellsConfig = computed<MergeCells[]>(() => {
+    const items = tableData.value;
+    return items.reduce<MergeCells[]>((cells, item, index) => {
+      const last = cells[cells.length - 1];
+      if (last && items[last.row].resource === item.resource) last.rowspan += 1;
+      else cells.push({ row: index, col: 0, rowspan: 1, colspan: 1 });
+      return cells;
+    }, []);
+  });
 
   // 列是否可高亮配置
   const curColumn = ref<IRole | undefined>(props.active || 'developer');
@@ -189,7 +196,7 @@
       return 'bkms-bg-brand-soft bkms-line-active border-l-[1px] border-r-[2px] active-cell';
     }
     if (curColumn.value === column.field) {
-      return 'bkms-bg-brand-soft border-x-bkms-brand-2 border-x active-cell';
+      return 'bkms-bg-brand-soft bkms-line-active border-x active-cell';
     }
     return '';
   }

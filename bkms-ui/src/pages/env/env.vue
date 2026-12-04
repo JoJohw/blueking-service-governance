@@ -224,6 +224,29 @@
             <span v-else>--</span>
           </template>
         </TableColumn>
+        <TableColumn
+          :label="$t('可部署的人')"
+          min-width="180"
+        >
+          <template #default="{ row }: { row: EnvOutput }">
+            <div
+              v-if="deployers(row).length"
+              v-bk-tooltips="{ content: deployerTip(row), extCls: 'whitespace-pre-line' }"
+              class="truncate"
+            >
+              {{
+                deployers(row)
+                  .map(item => item.username)
+                  .join('、')
+              }}
+            </div>
+            <span
+              v-else
+              class="text-bkms-danger-2"
+              >{{ $t('无人可部署') }}</span
+            >
+          </template>
+        </TableColumn>
       </Table>
     </div>
   </Skeleton>
@@ -248,6 +271,7 @@
   import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
   import { EnvOutput } from '~/@types/v1/env';
   import { EnvService } from '~/api/modules/v1';
+  import { SpaceRoleService } from '~/api/modules-temp/space-roles';
   import CustomFilter from '~/components/custom-filter.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { useElementHeight } from '~/composables/use-element-height';
@@ -288,8 +312,20 @@
 
   const isLoading = ref(false);
   const envList = ref<EnvOutput[]>([]);
+  const deployerCatalog = ref<Map<string, { roleNames: string[]; username: string }[]>>(new Map());
   let listLoaded = false;
   const pagination = ref({ count: 0, limit: savedState?.limit || 20, current: savedState?.current || 1 });
+
+  /** 谁能在这个环境上部署：以 env-deployers 接口为准，避免前端拼接应用与环境范围 */
+  function deployers(env: EnvOutput) {
+    return deployerCatalog.value.get(env.id!)!;
+  }
+
+  function deployerTip(env: EnvOutput) {
+    return deployers(env)
+      .map(item => `${item.username}（${item.roleNames.join('、')}）`)
+      .join('\n');
+  }
   const sortConfig = ref({
     multiple: false,
     trigger: 'cell',
@@ -453,10 +489,25 @@
         setTypeToError();
         return [];
       });
+    await loadDeployers();
     pagination.value.count = tableDataMatchSearch.value.length;
     if (!restoring) clampPage();
     isLoading.value = false;
     if (!disposed) resolveLegacyDetail();
+  }
+
+  async function loadDeployers() {
+    if (!spaceStore.currentSpace) return;
+    const data = await SpaceRoleService.listEnvDeployers({ workspaceID: spaceStore.currentSpace });
+    deployerCatalog.value = new Map(
+      data.map(item => [
+        item.envID,
+        item.deployers.map(deployer => ({
+          roleNames: deployer.roles.map(role => role.name),
+          username: deployer.username,
+        })),
+      ]),
+    );
   }
 
   // 跳转到应用管理页面，按当前环境筛选

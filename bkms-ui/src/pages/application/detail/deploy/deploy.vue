@@ -123,8 +123,11 @@
           #right
         >
           <Button
-            v-bk-tooltips="{ content: fullUpdateDisabledReason, disabled: !fullUpdateDisabledReason }"
-            :disabled="!!fullUpdateDisabledReason"
+            v-bk-tooltips="{
+              content: fullUpdateDisabledReason || deployActionDisabledTip,
+              disabled: !fullUpdateDisabledReason && !deployActionDisabledTip,
+            }"
+            :disabled="Boolean(fullUpdateDisabledReason || deployActionDisabledTip)"
             :loading="precheckLoading"
             theme="primary"
             @click="handleShowFullUpdateDialog"
@@ -152,6 +155,11 @@
             ></i>
             <template #content>
               <Button
+                v-bk-tooltips="{
+                  content: deployActionDisabledTip,
+                  disabled: !deployActionDisabledTip,
+                }"
+                :disabled="Boolean(deployActionDisabledTip)"
                 text
                 @click="handleRemoveDeploy()"
               >
@@ -359,9 +367,12 @@
                   </div>
                 </template>
                 <Button
-                  v-bk-tooltips="{ content: currentEnvDeployDisabledReason, disabled: !currentEnvDeployDisabledReason }"
+                  v-bk-tooltips="{
+                    content: !curEnv ? '' : currentEnvDeployDisabledReason || deployActionDisabledTip,
+                    disabled: !!curEnv && !currentEnvDeployDisabledReason && !deployActionDisabledTip,
+                  }"
                   class="mt-[8px]"
-                  :disabled="!curEnv || !!currentEnvDeployDisabledReason"
+                  :disabled="!curEnv || Boolean(currentEnvDeployDisabledReason || deployActionDisabledTip)"
                   :loading="precheckLoading"
                   theme="primary"
                   @click="handleShowQuicklyDeploy"
@@ -450,6 +461,7 @@
   import { type DeployStatusInfo, useDeployStatusMap } from '~/composables/use-deploy-status';
   import useInterval from '~/composables/use-interval';
   import useIsFederationEnv from '~/composables/use-is-federation-env';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useUrlQuerySync } from '~/composables/use-url-query-sync';
   import ViewBuildLog from '~/pages/application/detail/components/view-build-log/index.vue';
   import { useAppDetail } from '~/stores/app-detail';
@@ -506,6 +518,7 @@
   const currentEnvDeployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
   const isFederationEnv = useIsFederationEnv(() => trpcDeployStore.curEnvItem);
   const { getAppDeployStatusInfo } = useDeployStatusMap();
+  const { canDeployIn, deployDeniedMessage } = useSpaceRolePermission();
   const { t } = useI18n();
   /** 当前环境是否正在灰度发布：以 latest-status 的 inProgressReleaseMode 为准（失败态灰度已中止）。 */
   const isCanaryInProgress = computed(() => isBatchReleaseOccupied(latestDeployStatus.value));
@@ -748,6 +761,12 @@
   const isTopBarVisible = computed(
     () => activeTab.value !== 'overview' && !INLINE_ENV_SELECT_TABS.includes(activeTab.value),
   );
+
+  const curEnvOperateDenied = computed(() => !canDeployIn(trpcDeployStore.curEnvItem));
+  const deployActionDisabledTip = computed(() =>
+    curEnvOperateDenied.value ? deployDeniedMessage(trpcDeployStore.curEnvItem) : '',
+  );
+
   const isEnvSelectInline = ref(false);
 
   // 切 Tab 或离开特性环境页时投放点会随旧页面一起销毁，先把选择器收回顶部栏，等新页面挂载完再投放过去。

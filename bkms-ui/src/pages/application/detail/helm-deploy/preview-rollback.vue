@@ -72,8 +72,9 @@
     </BkmsException>
     <template #footer>
       <Button
+        v-bk-tooltips="{ content: operateDeniedTip, disabled: !operateDenied }"
         class="mr-[10px]"
-        :disabled="!previewData"
+        :disabled="!previewData || operateDenied"
         :loading="rollbackLoading"
         theme="primary"
         @click="submit"
@@ -90,13 +91,14 @@
 </template>
 
 <script lang="ts" setup>
-  import { ref } from 'vue';
+  import { computed, ref } from 'vue';
 
   import { Button, Dialog, Divider, Loading, Message } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { PreviewHelmDeployOutput } from '~/@types/v1/deploy';
   import { DeployService } from '~/api/modules/v1';
   import MsEditor from '~/components/monaco-editor/ms-editor.vue';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
 
   const isShow = defineModel('isShow', { type: Boolean });
@@ -126,6 +128,9 @@
 
   // Store
   const appDetailStore = useAppDetail();
+  const { canDeployIn, deployDeniedMessage } = useSpaceRolePermission();
+  const operateDenied = computed(() => Boolean(props.envName) && !canDeployIn(props.envName));
+  const operateDeniedTip = computed(() => (operateDenied.value ? deployDeniedMessage(props.envName) : ''));
 
   const loading = ref(false);
   const previewData = ref<null | PreviewHelmDeployOutput>(null);

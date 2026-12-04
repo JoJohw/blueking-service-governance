@@ -116,7 +116,6 @@ vi.mock('~/pages/application/detail/deploy/deploy-history.vue', () => ({ default
 vi.mock('~/pages/application/detail/deploy/deploy-event.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('~/pages/application/components/topo/index.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('~/pages/application/detail/deploy/create-feature-env.vue', () => ({ default: { template: '<div />' } }));
-vi.mock('~/pages/application/detail/deploy/feature-env-sideslider.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('~/pages/application/detail/deploy/remove-deploy.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('~/pages/application/detail/components/view-build-log/index.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('~/pages/application/detail/components/view-build-log/build-log-panel.vue', () => ({

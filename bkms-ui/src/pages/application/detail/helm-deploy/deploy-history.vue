@@ -118,12 +118,12 @@
             </span>
             <span
               v-bk-tooltips="{
-                content: $t('不可回滚到当前版本'),
-                disabled: !isLatestVersion(rowIndex) || !row.values,
+                content: operateDenied ? operateDeniedTip : $t('不可回滚到当前版本'),
+                disabled: !operateDenied && (!isLatestVersion(rowIndex) || !row.values),
               }"
             >
               <Button
-                :disabled="!row.values || isLatestVersion(rowIndex)"
+                :disabled="operateDenied || !row.values || isLatestVersion(rowIndex)"
                 text
                 theme="primary"
                 @click.stop="showPreviewRollback(row)"
@@ -166,7 +166,7 @@
   </PreviewRollback>
 </template>
 <script setup lang="ts">
-  import { onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
+  import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
   import { useDebounce } from '@vueuse/core';
@@ -176,6 +176,7 @@
   import Layout from '~/components/skeleton/skeleton-layout';
   import useInterval from '~/composables/use-interval';
   import usePageConf from '~/composables/use-page';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import useTableEmpty from '~/composables/use-table-empty';
   import { useAppDetail } from '~/stores/app-detail';
 
@@ -199,6 +200,9 @@
   }>();
 
   const appDetailStore = useAppDetail();
+  const { canDeployIn, deployDeniedMessage } = useSpaceRolePermission();
+  const operateDenied = computed(() => Boolean(props.envName) && !canDeployIn(props.envName));
+  const operateDeniedTip = computed(() => (operateDenied.value ? deployDeniedMessage(props.envName) : ''));
 
   const searchValue = ref('');
   const debouncedSearch = useDebounce(searchValue, 300);

@@ -157,7 +157,9 @@
       </Button>
       <Button
         v-if="curView === 'preview'"
+        v-bk-tooltips="{ content: operateDeniedTip, disabled: !operateDenied }"
         class="mr-[10px]"
+        :disabled="operateDenied"
         :loading="confirmLoading"
         theme="primary"
         @click="handleConfirm"
@@ -187,6 +189,7 @@
   import { envDetailLocation } from '~/composables/use-env-manager';
   import { useErrorHandler } from '~/composables/use-error-handler';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
 
   import EnvUndefinedTips from './env-undefined-tips.vue';
@@ -210,6 +213,9 @@
   const route = useRoute();
   const router = useRouter();
   const { chartList, deployHistoryList } = useHelmDeploy();
+  const { canDeployIn, deployDeniedMessage } = useSpaceRolePermission();
+  const operateDenied = computed(() => !canDeployIn(props.envItem));
+  const operateDeniedTip = computed(() => (operateDenied.value ? deployDeniedMessage(props.envItem) : ''));
 
   interface ApiErrorResponse {
     error: Record<string, unknown>;

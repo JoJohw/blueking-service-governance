@@ -56,6 +56,9 @@ vi.mock('~/api/modules/bkmsserver', () => ({
   },
 }));
 vi.mock('~/api/modules/v1', () => ({ BkintegrationsBkmonitorService: { getEnvApm: mocks.getEnvApm } }));
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({ canViewApmIn: () => true }),
+}));
 vi.mock('~/composables/use-env-manager', () => ({ envDetailLocation: vi.fn() }));
 vi.mock('~/stores/app-detail', () => ({ useAppDetail: () => ({ appID: 'demo-app' }) }));
 vi.mock('~/stores/deploy-env', () => ({ useDeployEnvStore: () => ({ currentEnv: testEnv.name }) }));

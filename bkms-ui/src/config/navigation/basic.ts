@@ -20,6 +20,7 @@ import appDefaultConfig from '~/pages/basic/app-default-config/index.vue';
 import basic from '~/pages/basic/base-info/basic.vue';
 import buildNode from '~/pages/basic/build-node/index.vue';
 import frameworkTemplates from '~/pages/basic/framework-templates/index.vue';
+import member from '~/pages/basic/member/index.vue';
 import operationHistory from '~/pages/basic/operation-history/index.vue';
 import releaseStrategies from '~/pages/basic/release-strategies/index.vue';
 
@@ -29,7 +30,7 @@ import type { NavigationItem } from './types';
 
 /**
  * 空间设置导航配置
- * - 基础：基本信息
+ * - 基础：基本信息、成员管理
  * - 配置：应用默认配置、构建机、框架配置模板
  * - 其他：操作记录
  */
@@ -44,6 +45,12 @@ export const BASIC_NAVIGATION: NavigationItem[] = [
         name: i18n.global.t('基本信息'),
         icon: 'basic-info',
         component: basic,
+      },
+      {
+        key: 'member',
+        name: i18n.global.t('成员管理'),
+        icon: 'usergroup',
+        component: member,
       },
     ],
   },

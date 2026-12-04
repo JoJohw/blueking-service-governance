@@ -72,8 +72,9 @@
     <template #footer>
       <div class="flex justify-center">
         <Button
+          v-bk-tooltips="{ content: operateDeniedTip, disabled: !operateDenied }"
           class="mr-[8px]"
-          :disabled="!currentEnvName || formData.confirmName !== currentEnvName"
+          :disabled="operateDenied || !currentEnvName || formData.confirmName !== currentEnvName"
           :loading="confirmLoading"
           theme="danger"
           @click="handleRemoveDeploy"
@@ -97,6 +98,7 @@
   import { Button, Dialog, Form, Input } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { copyText } from '~/common/util';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
   import { useTrpcDeployStore } from '~/stores/trpc-deploy';
 
@@ -109,6 +111,9 @@
 
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
+  const { canDeployIn, deployDeniedMessage } = useSpaceRolePermission();
+  const operateDenied = computed(() => !canDeployIn(trpcDeployStore.curEnvItem));
+  const operateDeniedTip = computed(() => (operateDenied.value ? deployDeniedMessage(trpcDeployStore.curEnvItem) : ''));
   const confirmLoading = ref(false);
   const currentEnvName = computed(() => trpcDeployStore.curEnvItem?.name ?? '');
   const formData = ref({

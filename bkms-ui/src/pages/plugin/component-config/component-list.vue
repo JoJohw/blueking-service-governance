@@ -88,12 +88,12 @@
               />
             </div>
             <!-- 搜索为空显示 -->
-            <Exception
+            <BkmsException
               v-show="filteredTreeData.length === 0"
-              :type="treeSearchValue ? 'search' : 'empty'"
+              :type="treeSearchValue ? 'search-empty' : 'empty'"
               @clear="handleClearFilters"
             >
-            </Exception>
+            </BkmsException>
             <div
               v-show="filteredTreeData.length !== 0"
               :class="[
@@ -501,7 +501,6 @@
   import FlexRow from '~/components/flex-row.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import Skeleton from '~/components/skeleton/skeleton.vue';
-  import Exception from '~/components/table-exception.vue';
   import { useElementHeight } from '~/composables/use-element-height';
   import useEnvManager, { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
   import usePageConf from '~/composables/use-page';

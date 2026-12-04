@@ -17,7 +17,10 @@
 -->
 
 <template>
-  <div :class="['user-selector-wrapper', { 'cursor-not-allowed': attrs.disabled }]">
+  <div
+    ref="rootRef"
+    :class="['user-selector-wrapper', { 'cursor-not-allowed': attrs.disabled }]"
+  >
     <BkUserSelector
       v-model="internalValue"
       :api-base-url="bkUserApiUrl"
@@ -34,9 +37,10 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, useAttrs } from 'vue';
+  import { computed, nextTick, ref, useAttrs, watch } from 'vue';
 
   import BkUserSelector from '@blueking/bk-user-selector';
+  import { useFormItem } from 'bkui-vue/lib/form';
   import { Close } from 'bkui-vue/lib/icon';
   import { getBkUserApiUrl } from '~/common/bk-user-api';
   import { useUserStore } from '~/stores/user';
@@ -70,6 +74,28 @@
   }>();
 
   const attrs = useAttrs();
+  const rootRef = ref<HTMLElement>();
+  const formItem = useFormItem();
+
+  /**
+   * 第三方选择器不会通知外层 FormItem，选上人后手动按 change 重新校验，让报错消失。
+   * 清空时不校验：表单重置也会清空，否则一打开抽屉就报错；空值留到提交时再拦。
+   */
+  watch(
+    () => props.modelValue,
+    value => {
+      if (value?.length) void nextTick(() => formItem?.validate?.('change'));
+    },
+    { deep: true },
+  );
+
+  /** 打开选择器后把光标放进搜索框 */
+  function focus() {
+    const input = rootRef.value?.querySelector('input, textarea, [contenteditable="true"]');
+    if (input instanceof HTMLElement) input.focus();
+  }
+
+  defineExpose({ focus });
 
   /** 判断是否为多选模式 */
   const isMultiple = () => (attrs as Record<string, unknown>).multiple !== false;
@@ -113,8 +139,9 @@
   :deep(.tags-container.focused) {
     position: relative;
     z-index: 999;
-    max-height: 250px;
-    overflow-y: auto;
+    height: auto;
+    max-height: none;
+    overflow: visible;
   }
 
   .user-selector-clear-btn {

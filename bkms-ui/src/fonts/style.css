@@ -437,3 +437,6 @@ url("fonts/iconcool.eot?#iefix") format("embedded-opentype");
 .bkms-icon-success-2:before {
 	content: "\e1d2";
 }
+.bkms-icon-user:before {
+	content: "\e1d3";
+}
