@@ -94,6 +94,14 @@
         </template>
       </TableColumn>
       <TableColumn
+        :label="$t('可部署')"
+        min-width="180"
+      >
+        <template #default="{ row }: { row: Row }">
+          {{ row.deployableText }}
+        </template>
+      </TableColumn>
+      <TableColumn
         :label="$t('操作')"
         :width="120"
       >
@@ -121,6 +129,7 @@
   import { Plus } from 'bkui-vue/lib/icon';
   import { useI18n } from 'vue-i18n';
   import { SpaceRoleService } from '~/api/modules-temp/space-roles';
+  import { DEPLOY_PERMISSION_KEY } from '~/common/permissions';
   import useDebouncedRef from '~/composables/use-debounce';
   import { loadSpaceRoles, spaceRolesState } from '~/composables/use-space-roles';
   import useTableEmpty from '~/composables/use-table-empty';
@@ -133,6 +142,7 @@
   import type { SpaceRoleOutputObj } from '~/api/modules-temp/v1/space-roles.d';
 
   interface Row {
+    deployableText: string;
     roles: SpaceRoleOutputObj[];
     username: string;
   }
@@ -181,7 +191,14 @@
         byUser.set(username, [...(byUser.get(username) || []), role]);
       }
     }
-    return [...byUser].map(([username, memberRoles]) => ({ roles: memberRoles, username }));
+    return [...byUser].map(([username, memberRoles]) => {
+      const deployableRoles = memberRoles.filter(role => role.permissions.includes(DEPLOY_PERMISSION_KEY));
+      return {
+        deployableText: deployableRoles.length ? memberScopeText(deployableRoles).envs : t('不可部署'),
+        roles: memberRoles,
+        username,
+      };
+    });
   });
 
   const tableData = computed(() =>

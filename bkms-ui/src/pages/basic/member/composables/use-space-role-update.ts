@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n';
 import {
   type SpaceRoleAppScopeInput,
   type SpaceRoleEnvScopeInput,
-  type SpaceRoleInput,
+  type UpdateSpaceRoleInput,
   type UpdateSpaceRoleRequest,
   SpaceRoleService,
 } from '~/api/modules-temp/space-roles';
@@ -58,7 +58,7 @@ export interface UpdateScopeParams {
 }
 
 /** 可覆盖的角色字段；接口要求整份入参，未列出的字段从原角色补齐 */
-type RolePatch = Partial<Pick<SpaceRoleInput, 'appScope' | 'envScope' | 'name' | 'permissions'>>;
+type RolePatch = Partial<Pick<UpdateSpaceRoleInput, 'appScope' | 'envScope' | 'name' | 'permissions'>>;
 
 export function toAppScopeInput(mode: SpaceRoleAppScopeInput['mode'], appIDs: string[]): SpaceRoleAppScopeInput {
   return mode === 'apps' ? { appIDs, mode } : { mode };
@@ -84,7 +84,7 @@ export function useSpaceRoleUpdate() {
 
   /** 请求出口：后端响应结构转请求结构，再覆盖 patch */
   async function updateRole(role: SpaceRoleOutputObj, patch: RolePatch) {
-    const params: SpaceRoleInput = { ...toRoleInput(role), ...patch };
+    const params: UpdateSpaceRoleInput = { ...toRoleInput(role), ...patch };
     const request: UpdateSpaceRoleRequest = {
       ...params,
       roleCode: role.roleCode,
@@ -166,7 +166,7 @@ export function useSpaceRoleUpdate() {
   return { updateScope, renameRole, updatePermissions, updateMembers, leaveRole, removeRoleMember };
 }
 
-function toRoleInput(role: SpaceRoleOutputObj): SpaceRoleInput {
+function toRoleInput(role: SpaceRoleOutputObj): UpdateSpaceRoleInput {
   return {
     appScope: toAppScopeInput(
       role.appScope.mode,

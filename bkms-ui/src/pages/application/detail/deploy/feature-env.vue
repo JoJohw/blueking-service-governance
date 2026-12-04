@@ -211,6 +211,16 @@
             <template #default="{ row }: { row: FeatureEnvRow }">
               <div class="flex items-center gap-[16px]">
                 <Button
+                  v-if="row.canDeploy"
+                  v-bk-tooltips="{ content: row.deployDeniedTip, disabled: !row.deployDenied }"
+                  :disabled="row.deployDenied"
+                  text
+                  theme="primary"
+                  @click="emit('deploy', row.env)"
+                >
+                  {{ $t('部署') }}
+                </Button>
+                <Button
                   text
                   theme="primary"
                   @click="handleShowEnvVars(row)"
@@ -420,6 +430,7 @@
   import { IInputKey, ISelectKey, useTableSearchInput, useTableSearchSelect } from '~/composables/use-search';
   import useTableEmpty from '~/composables/use-table-empty';
   import useTime from '~/composables/use-time';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import Setting from '~/pages/env/setting.vue';
   import { useAppDetail } from '~/stores/app-detail';
   import { useSpaceStore } from '~/stores/space';
@@ -435,6 +446,9 @@
 
   interface FeatureEnvRow {
     canDeploy: boolean;
+    deployDenied: boolean;
+    deployDeniedTip: string;
+    env: FeatureEnvOutput;
     createdAtText: string;
     deployStatus: string;
     deployStatusIcon: string;
@@ -493,6 +507,7 @@
   const spaceStore = useSpaceStore();
   const { getDeployStatusInfo } = useDeployStatusMap();
   const { formatDateString } = useTime();
+  const { canDeployIn, deployDeniedMessage } = useSpaceRolePermission();
 
   // URL query 参数名：携带该参数时进入对应环境的环境变量配置视图。
   const ENV_VARS_QUERY = 'envVars';
@@ -549,9 +564,14 @@
       const hasDeployRecord = deployStatuses.length > 0;
       // 未配置集群资源的环境无法部署；仅就绪且没有部署记录的环境展示首次部署入口。
       const canDeploy = !!env.name && env.status !== 'NotReady' && deployStatuses.length === 0;
+      const deployTarget = { displayName: env.displayName, name: env.name, type: env.type };
+      const deployDenied = !canDeployIn(deployTarget);
 
       return {
         canDeploy,
+        deployDenied,
+        deployDeniedTip: deployDenied ? deployDeniedMessage(deployTarget) : '',
+        env,
         id: env.id || '',
         name: env.name || '',
         displayName: env.displayName || env.name || '--',

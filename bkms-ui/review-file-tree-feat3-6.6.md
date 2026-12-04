@@ -16,6 +16,7 @@
     │   │       │   ├── instance-list
     │   │       │   │   └── full-update.vue
     │   │       │   ├── deploy.vue
+    │   │       │   ├── feature-env.vue
     │   │       │   ├── quickly-deploy-form.vue
     │   │       │   ├── quickly-deploy.vue
     │   │       │   └── remove-deploy.vue

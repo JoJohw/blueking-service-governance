@@ -658,11 +658,18 @@ describe('成员管理：按成员', () => {
     const selectedRole = state.selectedRole as SpaceRoleOutputObj | undefined;
     const memberScopeText = state.memberScopeText as (roles: SpaceRoleOutputObj[]) => { apps: string; envs: string };
 
-    expect(formModel.roleID).toBe(customRole.roleCode);
+    expect(formModel.roleID).toBe('');
     expect(formModel.username).toEqual([]);
-    expect(selectedRole?.roleCode).toBe(customRole.roleCode);
-    expect(selectedRole && memberScopeText([selectedRole]).envs).toBe('指定环境：test');
-    expect(selectedRole?.permissions).toContain('app.observation.view');
+    expect(selectedRole).toBeUndefined();
+
+    formModel.roleID = customRole.roleCode;
+    await flushPromises();
+    const selected = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState
+      .selectedRole as SpaceRoleOutputObj | undefined;
+
+    expect(selected?.roleCode).toBe(customRole.roleCode);
+    expect(selected && memberScopeText([selected]).envs).toBe('指定环境：test');
+    expect(selected?.permissions).toContain('app.observation.view');
   });
 });
 

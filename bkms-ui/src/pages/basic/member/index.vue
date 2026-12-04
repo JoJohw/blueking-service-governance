@@ -86,7 +86,6 @@
                 <Radio.Button label="member">{{ $t('成员视角') }}</Radio.Button>
               </Radio.Group>
               <Button
-                v-if="perspective === 'role'"
                 v-bk-tooltips="{ content: $t('仅空间管理员可以修改'), disabled: canManage }"
                 class="w-full mb-[12px] !bkms-bg-card"
                 :disabled="!canManage"
@@ -98,28 +97,14 @@
                 />
                 {{ $t('新建角色') }}
               </Button>
-              <Button
-                v-else
-                v-bk-tooltips="{ content: $t('仅空间管理员可以修改'), disabled: canManage }"
-                class="w-full mb-[12px] !bkms-bg-card"
-                :disabled="!canManage"
-                @click="isAddMemberShow = true"
-              >
-                <Plus
-                  :height="24"
-                  :width="24"
-                />
-                {{ $t('添加成员') }}
-              </Button>
               <Input
                 v-model.trim="keyword"
                 clearable
-                :placeholder="perspective === 'role' ? $t('搜索角色名称') : $t('搜索用户名')"
+                :placeholder="$t('搜索角色名称')"
                 type="search"
               />
             </div>
             <EntityListRow
-              v-if="perspective === 'role'"
               :active="activeId === 'all'"
               :count="memberTotal"
               divided
@@ -136,78 +121,42 @@
               <span class="text-[12px] truncate ml-[8px]">{{ $t('全部') }}</span>
             </EntityListRow>
             <div
-              v-if="currentList.length"
-              class="flex-1 overflow-auto mb-[16px]"
-              :class="{ 'mt-[8px]': perspective === 'role' }"
+              v-if="filteredRoles.length"
+              class="flex-1 overflow-auto mb-[16px] mt-[8px]"
             >
-              <template v-if="perspective === 'role'">
-                <EntityListItem
-                  v-for="role in filteredRoles"
-                  :key="role.roleCode"
-                  :active="isSelected(role.roleCode)"
-                  :entity="role"
-                  type="role"
-                  @select="selectRole(role.roleCode)"
-                >
-                  <template #actions>
-                    <!-- 角色（含内置）可见：克隆到新角色；无管理权限时置灰，上层拦截 -->
-                    <i
-                      v-bk-tooltips="actionTip($t('克隆'))"
-                      class="bkms-icon bkms-icon-clone p-[3px] text-[16px]"
-                      :class="actionClass()"
-                      @click="openRoleCreate(role)"
-                    ></i>
-                    <!-- 内置角色常驻只读：不挂 click，图标只承载不可重命名提示 -->
+              <EntityListItem
+                v-for="role in filteredRoles"
+                :key="role.roleCode"
+                :active="isSelected(role.roleCode)"
+                :entity="role"
+                type="role"
+                @select="selectRole(role.roleCode)"
+              >
+                <template #actions>
+                  <!-- 角色（含内置）可见：克隆到新角色；无管理权限时置灰，上层拦截 -->
+                  <i
+                    v-bk-tooltips="actionTip($t('克隆'))"
+                    class="bkms-icon bkms-icon-clone p-[3px] text-[16px]"
+                    :class="actionClass()"
+                    @click="openRoleCreate(role)"
+                  ></i>
+                  <!-- 内置角色只有克隆；重命名和删除入口只给自定义角色 -->
+                  <template v-if="!role.builtin">
                     <EditLine
-                      v-if="role.builtin"
-                      v-bk-tooltips="canManage ? $t('内置角色不可重命名') : $t('仅空间管理员可以修改')"
-                      class="p-[3px] text-[16px] bkms-text-disabled cursor-not-allowed"
-                    />
-                    <!-- 自定义角色：可管理时重命名；无管理权限时置灰 -->
-                    <EditLine
-                      v-else
                       v-bk-tooltips="actionTip($t('重命名'))"
                       class="p-[3px] text-[16px]"
                       :class="actionClass()"
                       @click="openRoleRename(role)"
                     />
-                    <!-- 内置角色常驻只读：不挂 click，图标只承载不可删除提示 -->
                     <Del
-                      v-if="role.builtin"
-                      v-bk-tooltips="canManage ? $t('内置角色不可删除') : $t('仅空间管理员可以修改')"
-                      class="p-[3px] text-[16px] bkms-text-disabled cursor-not-allowed"
-                    />
-                    <!-- 自定义角色：可管理时删除，带二次确认；无管理权限时置灰 -->
-                    <Del
-                      v-else
                       v-bk-tooltips="actionTip($t('删除'))"
                       class="p-[3px] text-[16px]"
                       :class="actionClass('danger')"
                       @click="requestDeleteRole(role)"
                     />
                   </template>
-                </EntityListItem>
-              </template>
-              <template v-else>
-                <EntityListItem
-                  v-for="row in filteredMembers"
-                  :key="row.username"
-                  :active="activeMember === row.username"
-                  :entity="row"
-                  type="user"
-                  @select="activeMember = row.username"
-                >
-                  <template #actions>
-                    <!-- 成员可见：可管理时移出空间，带二次确认；无管理权限时置灰 -->
-                    <Del
-                      v-bk-tooltips="actionTip($t('删除'))"
-                      class="p-[3px] text-[16px]"
-                      :class="actionClass('danger')"
-                      @click="handleDeleteMember(row.username)"
-                    />
-                  </template>
-                </EntityListItem>
-              </template>
+                </template>
+              </EntityListItem>
             </div>
             <div
               v-else
@@ -249,21 +198,13 @@
               @edit-scope="openRoleScope"
               @remove-member="removeRoleMember"
             />
-            <!-- 视图二：成员视角，展示某个成员所有角色的只读范围与权限 -->
-            <MemberPerspective
-              v-else-if="perspective === 'member'"
-              :app-list="appList"
-              :can-manage="canManage"
-              :env-list="envList"
-              :member="currentMember"
-            />
-            <!-- 视图三：角色视角选中「全部」时的成员表 -->
+            <!-- 视图二：全部或某个角色的成员表，角色视角与成员视角共用 -->
             <MemberTable
-              v-else-if="perspective === 'role'"
+              v-else
               :app-list="appList"
               :can-manage="canManage"
               :env-list="envList"
-              role-filter="all"
+              :role-filter="activeId"
               @add-member="isAddMemberShow = true"
             />
           </div>
@@ -286,7 +227,6 @@
     :app-list="appList"
     :can-manage="canManage"
     :env-list="envList"
-    @added="handleMemberAdded"
   />
 
   <!-- 角色视角的「新建角色」和「克隆」，source 为克隆来源；不带成员 -->
@@ -350,7 +290,6 @@
   import RoleScopeDrawer from './role/role-scope-drawer.vue';
   import SpaceRoles from './role/space-roles.vue';
   import MemberAddSlider from './user/member-add-slider.vue';
-  import MemberPerspective from './user/member-perspective.vue';
   import MemberTable from './user/member-table.vue';
 
   import type { AppInfoOutputObj } from '~/@types/v1/app';
@@ -366,7 +305,6 @@
   const perspective = ref<'member' | 'role'>('role');
   /** 'all' 是「全部成员」视图的哨兵值，不对应任何真实角色 */
   const activeId = ref('');
-  const activeMember = ref('');
   const initLoading = ref(true);
   const rolesLoading = ref(true);
   /** 工作空间详情/应用环境列表与角色列表是两条独立请求，任一未回来都保持骨架屏 */
@@ -390,8 +328,7 @@
 
   /** 管理权限取自工作空间详情，角色列表本身不包含这个信息 */
   const canManage = computed(() => Boolean(workspace.value?.currentUserIsSpaceAdmin));
-  const currentMember = computed(() => memberRows.value.find(row => row.username === activeMember.value) || null);
-  const currentList = computed(() => (perspective.value === 'role' ? filteredRoles.value : filteredMembers.value));
+
   /** 成员去重后的总数，与 memberRows 分开算，避免为计数重复构建聚合表 */
   const memberTotal = computed(() => new Set(roles.value.flatMap(role => role.members)).size);
   const roles = computed(() => spaceRolesState.roles);
@@ -400,24 +337,6 @@
     if (!text) return roles.value;
     return roles.value.filter(role => role.name.toLowerCase().includes(text));
   });
-  /** 从一个角色多次出现的成员里聚合成「人 → 所属角色列表」 */
-  const memberRows = computed(() => {
-    const byUser = new Map<string, SpaceRoleOutputObj[]>();
-    for (const role of roles.value) {
-      for (const username of role.members) {
-        byUser.set(username, [...(byUser.get(username) || []), role]);
-      }
-    }
-    return [...byUser]
-      .map(([username, memberRoles]) => ({ roles: memberRoles, username }))
-      .sort((left, right) => left.username.localeCompare(right.username));
-  });
-  const filteredMembers = computed(() => {
-    const text = keyword.value.trim().toLowerCase();
-    if (!text) return memberRows.value;
-    return memberRows.value.filter(row => row.username.toLowerCase().includes(text));
-  });
-
   /** 只读态只做视觉禁用；真正的权限兜底在各操作函数里，避免漏拦 */
   function actionClass(tone: 'danger' | 'default' = 'default') {
     if (!canManage.value) return 'cursor-not-allowed bkms-text-disabled';
@@ -437,32 +356,6 @@
       h('div', [`${label}：`, h('span', { class: 'bkms-text-title' }, name)]),
       h('p', { class: 'mt-[16px] px-[16px] py-[12px] bkms-bg-page' }, notice),
     ]);
-  }
-
-  /** 从空间维度移除成员，会退出他的所有角色；与 removeRoleMember 的单角色移除不同 */
-  function handleDeleteMember(username: string) {
-    if (!canManage.value) return;
-    InfoBox({
-      title: t('确定删除该成员？'),
-      contentAlign: 'left',
-      content: confirmContent(t('成员'), username, t('删除后该用户将退出此空间的所有角色，请谨慎操作！')),
-      confirmText: t('删除'),
-      cancelText: t('取消'),
-      confirmButtonTheme: 'danger',
-      onConfirm: async () => {
-        await SpaceRoleService.removeWorkspaceUser(
-          { userID: username, workspaceID: spaceStore.currentSpace },
-          { validateCode: false },
-        );
-        await loadSpaceRoles(spaceStore.currentSpace, true);
-        Message({ theme: 'success', message: t('操作成功') });
-      },
-    });
-  }
-
-  /** 添加成功后直接选中第一个新增成员，省去再找一次 */
-  function handleMemberAdded(usernames: string[]) {
-    if (usernames.length) activeMember.value = usernames[0];
   }
 
   /** 新建或克隆成功后选中新角色，让用户立刻看到结果 */
@@ -574,7 +467,7 @@
 
   /** 只有角色编辑弹层保存时才会触发，此时 actionRole 必然有值 */
   function syncActiveRole() {
-    activeId.value = actionRole.value!.id;
+    activeId.value = actionRole.value!.roleCode;
   }
 
   /** 角色列表刷新后选中项可能已不存在，回落到第一个；'all' 视图不参与回落 */
@@ -587,21 +480,10 @@
     { immediate: true },
   );
 
-  /** 两个视角的关键词分别匹配角色名和用户名，切换时不能沿用 */
-  watch(perspective, () => {
-    keyword.value = '';
+  /** 成员视角默认展示全部成员，角色视角默认展示当前角色详情 */
+  watch(perspective, value => {
+    activeId.value = value === 'member' ? 'all' : roles.value[0]?.roleCode || '';
   });
-
-  /** 成员列表变化后选中项失效时同样回落到第一个 */
-  watch(
-    memberRows,
-    list => {
-      if (!list.some(row => row.username === activeMember.value)) {
-        activeMember.value = list[0]?.username || '';
-      }
-    },
-    { immediate: true },
-  );
 
   watch(
     () => spaceStore.currentSpace,

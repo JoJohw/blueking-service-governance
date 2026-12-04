@@ -29,16 +29,6 @@
         :model="formModel"
       >
         <Form.FormItem
-          :label="$t('用户名')"
-          property="username"
-          required
-        >
-          <UserSelector
-            v-model="formModel.username"
-            multiple
-          />
-        </Form.FormItem>
-        <Form.FormItem
           class="!mb-[16px]"
           :label="$t('角色')"
           property="roleID"
@@ -70,6 +60,17 @@
               </span>
             </Select.Option>
           </Select>
+        </Form.FormItem>
+        <Form.FormItem
+          :label="$t('用户名')"
+          property="username"
+          required
+        >
+          <UserSelector
+            v-model="formModel.username"
+            :disabled="!selectedRole"
+            multiple
+          />
         </Form.FormItem>
       </Form>
       <template v-if="selectedRole">
@@ -166,7 +167,7 @@
 
   watch(isShow, value => {
     if (!value) return;
-    formModel.value = { username: [], roleID: roles.value[0]?.id || '' };
+    formModel.value = { username: [], roleID: '' };
     formRef.value?.clearValidate();
   });
 </script>
