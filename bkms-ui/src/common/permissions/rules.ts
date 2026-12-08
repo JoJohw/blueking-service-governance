@@ -74,7 +74,7 @@ export function roleCoversEnv(role: SpaceRoleOutputObj, target: RoleTarget) {
   return role.envScope.envs.some(env => env.name === target.envName);
 }
 
-/** 一个人的权限 = 所在角色的并集；这里返回实际授予该权限的角色 */
+/** 成员权限取所有角色的并集；这里返回实际授予该权限的角色 */
 export function rolesGranting(roles: SpaceRoleOutputObj[], username: string, permission: string, target: RoleTarget) {
   return roles.filter(
     role =>

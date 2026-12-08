@@ -34,7 +34,7 @@
       class="mb-[16px]"
       theme="info"
     >
-      {{ $t('一个人的权限是他所有角色的并集，下面按角色分开显示') }}
+      {{ $t('成员权限取所有角色的并集') }}
     </Alert>
     <ToggleCard
       v-for="role in member.roles"

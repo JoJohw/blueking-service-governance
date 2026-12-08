@@ -22,8 +22,10 @@
       <span class="text-[12px] leading-[20px] bkms-text-body">{{ $t('快捷筛选') }}：</span>
       <Button
         :class="[
-          'h-[32px] px-[16px] leading-[32px] cursor-pointer bg-bkms-neutral-6',
-          viewChecked ? '!bkms-text-brand !bkms-bg-brand-soft' : 'hover:bkms-text-body hover:bkms-bg-brand-soft',
+          'h-[32px] px-[16px] leading-[32px] cursor-pointer bg-bkms-neutral-6 text-[12px]',
+          viewChecked
+            ? '!bkms-text-brand !bkms-bg-brand-soft border-bkms-brand-4'
+            : 'border-transparent hover:bkms-text-body hover:bkms-bg-brand-soft',
         ]"
         :selected="viewChecked"
         @click="handleViewShortcut(!viewChecked)"
@@ -32,8 +34,10 @@
       </Button>
       <Button
         :class="[
-          'h-[32px] px-[16px] leading-[32px] cursor-pointer bg-bkms-neutral-6',
-          operateChecked ? '!bkms-text-brand !bkms-bg-brand-soft' : 'hover:bkms-text-body hover:bkms-bg-brand-soft',
+          'h-[32px] px-[16px] leading-[32px] cursor-pointer bg-bkms-neutral-6 text-[12px]',
+          operateChecked
+            ? '!bkms-text-brand !bkms-bg-brand-soft border-bkms-brand-4'
+            : 'border-transparent hover:bkms-text-body hover:bkms-bg-brand-soft',
         ]"
         :selected="operateChecked"
         @click="handleOperateShortcut(!operateChecked)"
