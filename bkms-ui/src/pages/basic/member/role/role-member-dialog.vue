@@ -35,7 +35,7 @@
     </template>
     <Form form-type="vertical">
       <Form.FormItem
-        class="!mb-0"
+        class="mb-0"
         :label="$t('成员')"
       >
         <UserSelector

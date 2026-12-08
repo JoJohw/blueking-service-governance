@@ -37,7 +37,7 @@
       :model="draft"
     >
       <Form.FormItem
-        class="!mb-0"
+        class="mb-0"
         property="name"
         :rules="nameRules"
       >
