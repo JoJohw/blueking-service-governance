@@ -736,7 +736,7 @@ BSCP 配置内容非合法 YAML 格式，无法保存: The BSCP configuration co
 搜索用户名: Search Username
 角色视角: Role view
 成员视角: Member view
-一个人的权限是他所有角色的并集，下面按角色分开显示: A person's permissions are the union of all their roles, listed separately by role.
+成员权限取所有角色的并集: Member permissions are the union of all their roles.
 Helm 应用部署时需指定 values 文件（默认使用 chart 自带），用户可创建多份 values 文件，以适配不同部署环境的个性化需求。:
   When deploying Helm applications, a values file must be specified (default is
   the one provided by the chart). Users can create multiple values files to meet
