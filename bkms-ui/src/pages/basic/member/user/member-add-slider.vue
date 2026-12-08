@@ -62,7 +62,7 @@
           </Select>
         </Form.FormItem>
         <Form.FormItem
-          class="!mb-[16px]"
+          class="mb-[16px]"
           :label="$t('用户名')"
           property="username"
           required

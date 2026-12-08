@@ -96,7 +96,7 @@
               <Button
                 v-if="perspective === 'role'"
                 v-bk-tooltips="{ content: $t('仅空间管理员可以修改'), disabled: canManage }"
-                class="w-full mb-[12px] !bkms-bg-card"
+                class="w-full mb-[12px] bkms-bg-card"
                 :disabled="!canManage"
                 @click="openRoleCreate()"
               >
@@ -109,7 +109,7 @@
               <Button
                 v-else
                 v-bk-tooltips="{ content: $t('仅空间管理员可以修改'), disabled: canManage }"
-                class="w-full mb-[12px] !bkms-bg-card"
+                class="w-full mb-[12px] bkms-bg-card"
                 :disabled="!canManage"
                 @click="isAddMemberShow = true"
               >

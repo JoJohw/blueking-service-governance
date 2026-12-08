@@ -87,7 +87,7 @@
           />
         </Form.FormItem>
         <Form.FormItem
-          class="!mb-0"
+          class="mb-0"
           :label="$t('成员')"
         >
           <UserSelector
@@ -101,7 +101,7 @@
     <template #footer>
       <div class="flex items-center">
         <Button
-          class="mr-[8px] !min-w-[60px] !w-[60px]"
+          class="mr-[8px] min-w-[60px] w-[60px]"
           :loading="saving"
           theme="primary"
           @click="handleSubmit"
@@ -109,7 +109,7 @@
           {{ $t('确定') }}
         </Button>
         <Button
-          class="!min-w-[60px] !w-[60px]"
+          class="min-w-[60px] w-[60px]"
           @click="handleCancel"
         >
           {{ $t('取消') }}
