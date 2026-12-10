@@ -17,11 +17,9 @@
 -->
 
 <template>
-  <div
-    ref="rootRef"
-    :class="['user-selector-wrapper', { 'cursor-not-allowed': attrs.disabled }]"
-  >
+  <div :class="['user-selector-wrapper', { 'cursor-not-allowed': attrs.disabled }]">
     <BkUserSelector
+      ref="bkSelectorRef"
       v-model="internalValue"
       :api-base-url="bkUserApiUrl"
       :current-user-id="currentUserId"
@@ -74,7 +72,7 @@
   }>();
 
   const attrs = useAttrs();
-  const rootRef = ref<HTMLElement>();
+  const bkSelectorRef = ref<{ focus: () => void }>();
   const formItem = useFormItem();
 
   /**
@@ -89,10 +87,9 @@
     { deep: true },
   );
 
-  /** 打开选择器后把光标放进搜索框 */
+  /** 打开选择器：走库暴露的 focus（置 isFocused 后聚焦输入框），只聚焦 DOM 不会展开下拉 */
   function focus() {
-    const input = rootRef.value?.querySelector('input, textarea, [contenteditable="true"]');
-    if (input instanceof HTMLElement) input.focus();
+    bkSelectorRef.value?.focus();
   }
 
   defineExpose({ focus });
@@ -130,6 +127,12 @@
 <style lang="postcss" scoped>
   .bk-user-selector {
     height: unset !important;
+  }
+
+  /* 设计稿标签高度 22px：用户标签和「+N」溢出标签都要压；库内 .user-tag 写死 24px，
+     带 wrapper 提高优先级才压得过 .user-tag[data-v-*] */
+  .user-selector-wrapper :deep(.bk-tag) {
+    height: 22px;
   }
 
   .user-selector-wrapper {

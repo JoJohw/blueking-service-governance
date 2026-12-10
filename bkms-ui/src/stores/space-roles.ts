@@ -27,7 +27,9 @@ import type { SpaceRoleOutputObj } from '~/api/modules-temp/v1/space-roles.d';
 
 /** 后端返回结构即业务结构，内置角色排在自定义角色之后 */
 function normalizeSpaceRoles(value: SpaceRoleOutputObj[]): SpaceRoleOutputObj[] {
-  return [...value.filter(role => !role.builtin), ...value.filter(role => role.builtin)];
+  // 接口按创建时间正序返回；自定义角色新→旧展示（最新在最上面），内置角色保持接口顺序排在后面
+  const custom = value.filter(role => !role.builtin).reverse();
+  return [...custom, ...value.filter(role => role.builtin)];
 }
 
 /** 空间角色。角色配置页和各个发布入口共用一份，改完立刻反映到按钮上 */

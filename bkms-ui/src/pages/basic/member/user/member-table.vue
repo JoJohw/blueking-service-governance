@@ -57,7 +57,7 @@
       <Table
         :data="tableData"
         :max-height="maxHeight"
-        :pagination="pagination"
+        :pagination="tablePagination"
         :row-config="{ isHover: true, isCurrent: true }"
       >
         <template #empty>
@@ -143,6 +143,7 @@
   import { DEPLOY_PERMISSION_KEY } from '~/common/permissions';
   import Layout from '~/components/skeleton/skeleton-layout';
   import useDebouncedRef from '~/composables/use-debounce';
+  import usePersistentStorage from '~/composables/use-persistent-storage';
   import useTableEmpty from '~/composables/use-table-empty';
   import useDynamicsHeight from '~/composables/use-table-height';
   import { useSpaceStore } from '~/stores/space';
@@ -219,7 +220,11 @@
     operator: 'bg-bkms-cyan-5 text-bkms-cyan-1',
   };
 
-  const pagination = ref({ count: 0, limit: 10, current: 1 });
+  const { usePagination } = usePersistentStorage();
+  const { resetToFirstPage, tablePagination, updateCount } = usePagination({
+    defaultLimit: 10,
+    hideOnSinglePage: true,
+  });
   const searchValue = useDebouncedRef('', 300) as Ref<string>;
 
   const { curExceptionType } = useTableEmpty({ filters: searchValue });
@@ -302,26 +307,26 @@
 
   function roleTagClass(role: WorkspaceUserRoleRef) {
     if (role.builtin) return BUILTIN_TAG_CLASS[role.roleCode] || 'bg-bkms-neutral-6 bkms-text-body';
-    return 'bg-bkms-purple-7 text-bkms-nav-indicator-2';
+    return 'bg-bkms-purple-7 text-bkms-purple-2';
   }
 
   watch(loading, value => emits('loading-change', value));
 
   watch(searchValue, () => {
-    pagination.value.current = 1;
+    resetToFirstPage();
   });
 
   watch(
     () => props.roleFilter,
     () => {
-      pagination.value.current = 1;
+      resetToFirstPage();
     },
   );
 
   watch(
     tableData,
     value => {
-      pagination.value.count = value.length;
+      updateCount(value.length);
     },
     { immediate: true },
   );

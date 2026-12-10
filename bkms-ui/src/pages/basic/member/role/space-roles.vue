@@ -24,6 +24,7 @@
   >
     <div class="flex items-center mb-[12px]">
       <EntityAvatar
+        active
         :size="24"
         type="role"
       />
@@ -134,7 +135,7 @@
     <div v-else>
       <Table
         :data="memberRows"
-        :pagination="memberRows.length ? memberPagination : undefined"
+        :pagination="memberPagination"
         :row-config="{ isHover: true, isCurrent: true }"
       >
         <template #empty>
@@ -185,6 +186,7 @@
   import { SpaceRoleService } from '~/api/modules-temp/space-roles';
   import { OBSERVATION_PERMISSION_KEY } from '~/common/permissions';
   import Layout from '~/components/skeleton/skeleton-layout';
+  import usePersistentStorage from '~/composables/use-persistent-storage';
   import { useSpaceStore } from '~/stores/space';
   import { useSpaceRolesStore } from '~/stores/space-roles';
 
@@ -223,7 +225,16 @@
   const activeId = defineModel<string>('activeId', { default: '' });
 
   const loading = ref(false);
-  const memberPagination = ref({ count: 0, limit: 10, current: 1 });
+  const { usePagination } = usePersistentStorage();
+  const {
+    resetToFirstPage,
+    tablePagination: memberPagination,
+    updateCount,
+  } = usePagination({
+    defaultLimit: 10,
+    hideOnSinglePage: true,
+    storageKey: 'role-member-table',
+  });
 
   const roles = computed(() => spaceRolesStore.roles);
   const activeRole = computed(() => roles.value.find(role => role.roleCode === activeId.value));
@@ -265,9 +276,16 @@
   watch(
     memberRows,
     rows => {
-      memberPagination.value.count = rows.length;
+      updateCount(rows.length);
     },
     { immediate: true },
+  );
+
+  watch(
+    () => activeId.value,
+    () => {
+      resetToFirstPage();
+    },
   );
 
   watch(

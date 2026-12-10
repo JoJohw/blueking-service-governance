@@ -145,6 +145,7 @@
               </div>
               <template v-else>
                 <EntityListRow
+                  v-if="!keyword.trim()"
                   :active="activeId === 'all'"
                   :count="memberTotal"
                   divided

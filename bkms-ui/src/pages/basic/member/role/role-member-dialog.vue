@@ -41,6 +41,7 @@
         <UserSelector
           ref="selectorRef"
           v-model="draft.members"
+          auto-focus
           :current-user-id="currentUsername"
           multiple
         />

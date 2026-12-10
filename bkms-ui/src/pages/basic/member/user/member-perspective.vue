@@ -23,6 +23,7 @@
   >
     <div class="flex items-center mb-[12px]">
       <EntityAvatar
+        active
         :size="24"
         type="user"
       />
