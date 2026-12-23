@@ -393,6 +393,7 @@
   import { Button, InfoBox, Input, Message, Radio, ResizeLayout, Sideslider } from 'bkui-vue';
   import { Del, EditLine, Plus } from 'bkui-vue/lib/icon';
   import { useI18n } from 'vue-i18n';
+  import { useRouter } from 'vue-router';
   import { AppService, EnvService } from '~/api/modules/v1';
   import { WorkspaceService } from '~/api/modules/v1/workspace';
   import ContentSkeleton from '~/components/skeleton/content-skeleton.vue';
@@ -402,6 +403,7 @@
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
   import { useSpaceStore } from '~/stores/space';
   import { useSpaceRolesStore } from '~/stores/space-roles';
+  import { useUserStore } from '~/stores/user';
   import { useUserNameStore } from '~/stores/user-name';
 
   import EntityListItem from './components/entity-list-item.vue';
@@ -422,7 +424,9 @@
 
   const spaceStore = useSpaceStore();
   const spaceRolesStore = useSpaceRolesStore();
+  const userStore = useUserStore();
   const userNameStore = useUserNameStore();
+  const router = useRouter();
   const { t } = useI18n();
   const { createPlaceholder } = useSearchPlaceholder();
   const memberRequestGuard = useLatestRequest();
@@ -699,9 +703,14 @@
           { userID: member.username, workspaceID: spaceStore.currentSpace },
           { validateCode: false },
         );
+        Message({ theme: 'success', message: t('删除成功') });
+        // 删除自己后已失去当前空间访问权限，继续刷新会连续触发 403，直接回首页
+        if (member.username === userStore.currentUsername) {
+          await router.replace({ name: 'home' });
+          return;
+        }
         if (activeMemberUsername.value === member.username) activeMemberUsername.value = '';
         await refreshMemberPageData();
-        Message({ theme: 'success', message: t('删除成功') });
       },
     });
   }

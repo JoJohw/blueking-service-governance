@@ -72,6 +72,7 @@ import type { RoleOutputObj } from '../../src/@types/v1/workspace';
 
 const mocks = vi.hoisted(() => ({
   message: vi.fn(),
+  replace: vi.fn(),
   infoBox: vi.fn(),
   infoBoxOption: null as null | Record<string, unknown>,
   listWorkspaceRoles: vi.fn(),
@@ -170,7 +171,10 @@ vi.mock('@blueking/table', async () => (await import('../helpers/mock-table')).t
 vi.mock('vue-router', async () => {
   const { createRouterMock } = await import('../helpers/mock-router');
   return {
-    ...(await createRouterMock({ route: { path: '/ws-1/env', params: { space: 'ws-1' } } })),
+    ...(await createRouterMock({
+      replace: mocks.replace,
+      route: { path: '/ws-1/env', params: { space: 'ws-1' } },
+    })),
     onBeforeRouteLeave: () => undefined,
     onBeforeRouteUpdate: () => undefined,
   };
@@ -570,7 +574,7 @@ describe('成员管理：角色与权限', () => {
     expect(state.memberListLoading).toBe(false);
   });
 
-  it('成员表删除成员后应抛出 changed 事件交由父级统一刷新', async () => {
+  it('成员表删除当前登录用户自己时，应直接回首页且不再抛出 changed 事件', async () => {
     setRoles([role({ roleCode: 'custom-1', members: ['alice'], name: '角色1' })]);
     const wrapper = mount(MemberTable, {
       props: {
@@ -597,7 +601,84 @@ describe('成员管理：角色与权限', () => {
     await options.onConfirm();
     await flushPromises();
 
+    expect(mocks.removeWorkspaceUser).toHaveBeenCalledWith(
+      { userID: 'alice', workspaceID: 'ws-1' },
+      { validateCode: false },
+    );
+    expect(mocks.message).toHaveBeenCalledWith({ message: '删除成功', theme: 'success' });
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'home' });
+    expect(wrapper.emitted('changed')).toBeUndefined();
+  });
+
+  it('成员表删除其他成员后应抛出 changed 事件交由父级统一刷新', async () => {
+    setRoles([role({ roleCode: 'custom-1', members: ['bob'], name: '角色1' })]);
+    const wrapper = mount(MemberTable, {
+      props: {
+        appList: [],
+        canManage: true,
+        envList: [],
+        roleFilter: 'all',
+        users: [
+          {
+            appScope: { all: true, apps: [] },
+            envScope: { all: true, envs: [], envTypes: [] },
+            roles: [{ builtin: false, name: '角色1', roleCode: 'custom-1' }],
+            username: 'bob',
+          },
+        ],
+      },
+      global: globalConfig(),
+    });
+    await flushPromises();
+
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+    await (state.handleDeleteMember as (row: { username: string }) => void)({ username: 'bob' });
+    const options = mocks.infoBoxOption as { onConfirm: () => Promise<void> };
+    await options.onConfirm();
+    await flushPromises();
+
+    expect(mocks.replace).not.toHaveBeenCalled();
     expect(wrapper.emitted('changed')).toHaveLength(1);
+  });
+
+  it('成员视角删除当前登录用户自己时，应回首页且不再刷新角色、成员与空间详情', async () => {
+    const wrapper = mount(MemberIndex, { global: globalConfig() });
+    await flushPromises();
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+    const listUsersCalls = mocks.listWorkspaceUsers.mock.calls.length;
+    const listRolesCalls = mocks.listWorkspaceRoles.mock.calls.length;
+    const getWorkspaceCalls = mocks.getWorkspace.mock.calls.length;
+
+    await (state.requestDeleteMember as (member: { username: string }) => void)({ username: 'alice' });
+    const options = mocks.infoBoxOption as { onConfirm: () => Promise<void> };
+    await options.onConfirm();
+    await flushPromises();
+
+    expect(mocks.message).toHaveBeenCalledWith({ message: '删除成功', theme: 'success' });
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'home' });
+    expect(mocks.listWorkspaceUsers.mock.calls.length).toBe(listUsersCalls);
+    expect(mocks.listWorkspaceRoles.mock.calls.length).toBe(listRolesCalls);
+    expect(mocks.getWorkspace.mock.calls.length).toBe(getWorkspaceCalls);
+  });
+
+  it('成员视角删除其他成员时，应留在当前页并刷新角色、成员与空间详情', async () => {
+    const wrapper = mount(MemberIndex, { global: globalConfig() });
+    await flushPromises();
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+    const listUsersCalls = mocks.listWorkspaceUsers.mock.calls.length;
+    const listRolesCalls = mocks.listWorkspaceRoles.mock.calls.length;
+    const getWorkspaceCalls = mocks.getWorkspace.mock.calls.length;
+
+    await (state.requestDeleteMember as (member: { username: string }) => void)({ username: 'bob' });
+    const options = mocks.infoBoxOption as { onConfirm: () => Promise<void> };
+    await options.onConfirm();
+    await flushPromises();
+
+    expect(mocks.message).toHaveBeenCalledWith({ message: '删除成功', theme: 'success' });
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(mocks.listWorkspaceUsers.mock.calls.length).toBe(listUsersCalls + 1);
+    expect(mocks.listWorkspaceRoles.mock.calls.length).toBe(listRolesCalls + 1);
+    expect(mocks.getWorkspace.mock.calls.length).toBe(getWorkspaceCalls + 1);
   });
 
   it('当用户克隆内置角色时，应预填原名副本与来源权限且不带成员', async () => {
