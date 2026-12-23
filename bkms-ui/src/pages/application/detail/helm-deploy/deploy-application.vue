@@ -217,8 +217,11 @@
   const route = useRoute();
   const router = useRouter();
   const { chartList, deployHistoryList } = useHelmDeploy();
-  const { getPermission } = useSpaceRolePermission();
-  const permission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, props.envItem));
+  const { getEnvPermission } = useSpaceRolePermission();
+  const permission = computed(() => {
+    const env = props.envItem;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
 
   interface ApiErrorResponse {
     error: Record<string, unknown>;

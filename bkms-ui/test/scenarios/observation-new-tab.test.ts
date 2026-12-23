@@ -60,7 +60,8 @@ vi.mock('~/composables/use-space-role-permission', async () => {
   const { ref } = await import('vue');
   return {
     useSpaceRolePermission: () => ({
-      getPermission: () => ({ allowed: true, message: '' }),
+      getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+      getPermission: () => ({ allowed: true, loading: false, message: '' }),
       rolesLoading: ref(false),
     }),
   };

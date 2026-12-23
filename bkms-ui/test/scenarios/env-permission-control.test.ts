@@ -522,6 +522,28 @@ describe('成员管理：角色与权限', () => {
     expect(allRow?.textContent?.replace(/\s+/g, '')).toBe('全部2');
   });
 
+  it('成员列表接口失败时应展示错误态并支持刷新重试', async () => {
+    const makeUser = (username: string) => ({
+      appScope: { all: true, apps: [] },
+      envScope: { all: true, envs: [], envTypes: [] },
+      roles: [],
+      username,
+    });
+    mocks.listWorkspaceUsers.mockRejectedValueOnce(new Error('members failed'));
+    const wrapper = mount(MemberIndex, { global: globalConfig() });
+    await flushPromises();
+
+    expect(textOf(wrapper)).toContain('数据获取异常');
+    mocks.listWorkspaceUsers.mockResolvedValue([makeUser('alice')]);
+    const refresh = buttonsWithText(wrapper, '刷新')[0];
+    expect(refresh).toBeTruthy();
+    await userEvent.click(refresh);
+    await flushPromises();
+
+    expect(textOf(wrapper)).not.toContain('数据获取异常');
+    expect(textOf(wrapper)).toContain('alice');
+  });
+
   it('成员列表并发刷新时，旧响应不应覆盖最新结果', async () => {
     const makeUser = (username: string) => ({
       appScope: { all: true, apps: [] },
@@ -2388,6 +2410,7 @@ describe('发布入口：部署与观测权限', () => {
       displayName: '特性环境',
       kind: 'feature',
       sourceEnvID: 'env-prod',
+      type: 'production',
     };
     const prodOnly = role({
       envScope: { envs: [envRef('prod', 'production')], envTypes: [], mode: 'envs' },
@@ -2404,7 +2427,7 @@ describe('发布入口：部署与观测权限', () => {
       getPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
     };
 
-    expect(api.getPermission(PERMISSION_KEY.ENV_DEPLOY, 'feature-1').allowed).toBe(true);
+    expect(api.getPermission(PERMISSION_KEY.ENV_DEPLOY, featureEnv).allowed).toBe(true);
     wrapper.unmount();
 
     mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) =>
@@ -2415,13 +2438,81 @@ describe('发布入口：部署与观测权限', () => {
     const deniedApi = deniedWrapper.vm as unknown as {
       getPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
     };
-    expect(deniedApi.getPermission(PERMISSION_KEY.ENV_DEPLOY, 'feature-1').allowed).toBe(false);
+    expect(deniedApi.getPermission(PERMISSION_KEY.ENV_DEPLOY, featureEnv).allowed).toBe(false);
+  });
+
+  it('当特性环境的来源环境解析不到时，应 fail-closed 且不抛异常', async () => {
+    const featureEnv = {
+      id: 'env-feature',
+      name: 'feature-1',
+      displayName: '特性环境',
+      kind: 'feature',
+      sourceEnvID: 'env-prod',
+      type: 'production',
+    };
+    const prodOnly = role({
+      envScope: { envs: [envRef('prod', 'production')], envTypes: [], mode: 'envs' },
+      roleCode: 'prod',
+      members: ['alice'],
+      permissions: ['app.observation.view'],
+    });
+    setRoles([prodOnly]);
+    mocks.listAppEnvs.mockResolvedValue([]);
+    const wrapper = mountPermissionHarness('app-no-source');
+    await flushPromises();
+    const api = wrapper.vm as unknown as {
+      getPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
+    };
+
+    expect(() => api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, featureEnv)).not.toThrow();
+    expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, featureEnv).allowed).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('特性环境页传入带 kind 与来源信息的 deployTarget 时，应按来源环境判部署权限', async () => {
+    const prodEnv = { id: 'env-prod', name: 'prod', displayName: '生产', type: 'production', kind: 'standard' };
+    const featureEnv = {
+      id: 'env-feature',
+      name: 'feature-1',
+      displayName: '特性环境',
+      kind: 'feature',
+      sourceEnv: { id: 'env-prod', name: 'prod', displayName: '生产' },
+      type: 'production',
+    };
+    setRoles([]);
+    mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) =>
+      Promise.resolve(params?.perm === 'deploy' ? [prodEnv] : [prodEnv, featureEnv]),
+    );
+    const wrapper = mountPermissionHarness('app-feature-page');
+    await flushPromises();
+    const api = wrapper.vm as unknown as {
+      getEnvPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
+    };
+    const deployTarget = {
+      id: featureEnv.id,
+      name: featureEnv.name,
+      displayName: featureEnv.displayName,
+      type: featureEnv.type,
+      kind: 'feature',
+      sourceEnv: featureEnv.sourceEnv,
+    };
+
+    expect(api.getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, deployTarget).allowed).toBe(true);
+    wrapper.unmount();
   });
 
   it('当特性环境判定观测权限时，应同样按来源环境而不是特性环境名判断', async () => {
+    const featureEnv = {
+      id: 'env-feature',
+      name: 'feature-1',
+      displayName: '特性环境',
+      kind: 'feature',
+      sourceEnvID: 'env-prod',
+      type: 'production',
+    };
     mocks.listAppEnvs.mockResolvedValue([
       { id: 'env-prod', name: 'prod', displayName: '生产', type: 'production', kind: 'standard' },
-      { id: 'env-feature', name: 'feature-1', displayName: '特性环境', kind: 'feature', sourceEnvID: 'env-prod' },
+      featureEnv,
     ]);
     const prodObs = role({
       envScope: { envs: [envRef('prod', 'production')], envTypes: [], mode: 'envs' },
@@ -2436,9 +2527,53 @@ describe('发布入口：部署与观测权限', () => {
       getPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
     };
 
-    expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, 'feature-1').allowed).toBe(true);
+    expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, featureEnv).allowed).toBe(true);
     if (prodObs.envScope) prodObs.envScope.envs = [envRef('dev', 'development')];
-    expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, 'feature-1').allowed).toBe(false);
+    expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, featureEnv).allowed).toBe(false);
+  });
+
+  it('当环境展示名与真实名不一致时，指定环境观测权限应按环境 ID 匹配', async () => {
+    const featureEnv = {
+      id: 'env-feature',
+      name: 'feature-1',
+      displayName: '特性环境',
+      kind: 'feature',
+      sourceEnvID: 'env-prod',
+      type: 'production',
+    };
+    mocks.listAppEnvs.mockResolvedValue([
+      { id: 'env-prod', name: 'prod', displayName: '生产环境', type: 'production', kind: 'standard' },
+      featureEnv,
+    ]);
+    const prodObs = role({
+      envScope: {
+        envs: [{ id: 'env-prod', name: '生产环境', type: 'production' }],
+        envTypes: [],
+        mode: 'envs',
+      },
+      roleCode: 'obs',
+      members: ['alice'],
+      permissions: ['app.observation.view'],
+    });
+    setRoles([prodObs]);
+    const wrapper = mountPermissionHarness('app-display-name');
+    await flushPromises();
+    const api = wrapper.vm as unknown as {
+      getPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
+    };
+
+    expect(
+      api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, { id: 'env-prod', name: 'prod', type: 'production' })
+        .allowed,
+    ).toBe(true);
+    expect(
+      api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, {
+        id: 'env-other',
+        name: '生产环境',
+        type: 'production',
+      }).allowed,
+    ).toBe(false);
+    expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, featureEnv).allowed).toBe(true);
   });
 
   it('同一应用多个消费组件应共享环境与可部署环境请求，避免重复拉取', async () => {

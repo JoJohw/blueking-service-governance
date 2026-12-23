@@ -130,7 +130,7 @@
 
   const appDetailStore = useAppDetail();
   const envStore = useDeployEnvStore();
-  const { getPermission } = useSpaceRolePermission();
+  const { getEnvPermission } = useSpaceRolePermission();
   const actionsHostRef = ref<InstanceType<typeof InstanceActionsHost> | null>(null);
 
   /** 可请求环境名称的 Set，用于快速判断 */
@@ -315,7 +315,7 @@
   const selectedEnvPermission = computed<PermissionButtonState | undefined>(() => {
     const envItem = getSelectedEnvItem();
     if (!envItem) return undefined;
-    const permission = getPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
+    const permission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
     return {
       loading: permission.loading,
       disabled: !permission.allowed,

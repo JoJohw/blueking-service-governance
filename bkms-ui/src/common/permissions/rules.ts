@@ -31,8 +31,8 @@ export type PermissionRole = Required<
     envScope: { envs: RoleResourceOutputObj[]; envTypes: string[] };
   };
 
-/** 权限判定目标：应用 id、环境名或环境类型（按环境范围规则匹配） */
-export type RoleTarget = { appID?: string; envName?: string; envType?: string };
+/** 权限判定目标：应用 ID、环境 ID、环境名或环境类型（按环境范围规则匹配） */
+export type RoleTarget = { appID?: string; envID?: string; envName?: string; envType?: string };
 
 /** 按后端返回的 key 和顺序展示权限项；本地表只提供展示元数据 */
 export function availablePermissions(keys: string[]) {
@@ -77,15 +77,15 @@ export function roleCoversApp(role: PermissionRole, appID?: string) {
   return role.appScope.apps.some(app => app.id === appID);
 }
 
-/** 环境范围：指定环境按 envs[].name，按类型走 envTypes；缺环境信息时按「不覆盖」处理（fail-closed） */
+/** 环境范围：指定环境按 envs[].id，按类型走 envTypes；缺环境信息时按「不覆盖」处理（fail-closed） */
 export function roleCoversEnv(role: PermissionRole, target: RoleTarget) {
   if (role.envScope.mode === 'all') return true;
   if (role.envScope.mode === 'types') {
     if (!target.envType) return false;
     return role.envScope.envTypes.includes(target.envType);
   }
-  if (!target.envName) return false;
-  return role.envScope.envs.some(env => env.name === target.envName);
+  if (!target.envID) return false;
+  return role.envScope.envs.some(env => Boolean(env.id) && env.id === target.envID);
 }
 
 /** 成员权限取所有角色的并集；这里返回实际授予该权限的角色 */

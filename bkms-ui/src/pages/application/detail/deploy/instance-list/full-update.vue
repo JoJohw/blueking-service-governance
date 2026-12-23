@@ -306,10 +306,13 @@
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
   const { checkDeployEnv, getEnvDeployDisabledReason } = useAppVisibleEnvs();
-  const { getPermission } = useSpaceRolePermission();
+  const { getEnvPermission } = useSpaceRolePermission();
   const deployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
   const isFederationEnv = useIsFederationEnv(() => trpcDeployStore.curEnvItem);
-  const permission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, trpcDeployStore.curEnvItem));
+  const permission = computed(() => {
+    const env = trpcDeployStore.curEnvItem;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
   /** 「仅镜像（原地重启）」不可用的原因：联邦集群不支持该操作，灰度进行中原位重启会打断本次灰度。 */
   const inplaceRestartDisabledReason = computed(() => {
     if (isFederationEnv.value) return t('联邦集群不支持原地重启');

@@ -61,7 +61,6 @@
 
   import { Alert } from 'bkui-vue';
   import { type EffectiveRole, computeMemberEffectivePermissions } from '~/pages/basic/member/core/member-effective';
-  import { useSpaceRolesStore } from '~/stores/space-roles';
 
   import EffectivePermissionCard from './member-effective-permission-card.vue';
   import RoleTagOverflow from './role-tag-overflow.vue';
@@ -76,12 +75,9 @@
     member: null | { roles: RoleOutputObj[]; username: string };
   }>();
 
-  const spaceRolesStore = useSpaceRolesStore();
-
   /** 成员多角色取并集后的聚合权限结果 */
   const effective = computed(() =>
     computeMemberEffectivePermissions((props.member?.roles || []) as EffectiveRole[], {
-      availablePermissionKeys: spaceRolesStore.permissions,
       envList: props.envList,
     }),
   );

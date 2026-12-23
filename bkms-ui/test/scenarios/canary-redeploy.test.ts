@@ -80,7 +80,10 @@ vi.mock('vue-router', async () => {
 vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
 // 本文件只验证灰度重部署交互，不验证权限；mock 掉角色权限避免 fail-closed 把部署按钮置灰
 vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({ getPermission: () => ({ allowed: true, message: '' }) }),
+  useSpaceRolePermission: () => ({
+    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+    getPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
 }));
 // 确认框是命令式 API，需要断言标题 / 说明 / 按钮文案与「确认后才提交」的时序。
 vi.mock('bkui-vue', async importOriginal => {

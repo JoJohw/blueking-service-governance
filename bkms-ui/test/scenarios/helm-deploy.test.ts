@@ -94,7 +94,10 @@ vi.mock('~/stores/space', () => ({
 
 // 本文件只验证 helm 部署流程，不验证权限；mock 掉角色权限避免 fail-closed 把操作按钮置灰
 vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({ getPermission: () => ({ allowed: true, message: '' }) }),
+  useSpaceRolePermission: () => ({
+    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+    getPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
 }));
 
 vi.mock('vue-i18n', async importOriginal => ({
@@ -184,7 +187,7 @@ vi.mock('~/components/env-select-panel/env-select-panel.vue', async () => {
       async mounted() {
         await Promise.resolve();
         this.$emit('update:modelValue', 'env-1');
-        this.$emit('update:item', { name: 'env-1', displayName: '环境一', type: 'dev' });
+        this.$emit('update:item', { id: 'env-1', name: 'env-1', displayName: '环境一', type: 'dev' });
       },
       template: '<div data-testid="env-select-panel-stub">env-select</div>',
     }),
@@ -270,7 +273,7 @@ import { useAppDetail } from '~/stores/app-detail';
 
 // 全局 $t 直译（使用共享 i18nPlugin）
 
-const envItem = { name: 'env-1', displayName: '环境一', type: 'dev' };
+const envItem = { id: 'env-1', name: 'env-1', displayName: '环境一', type: 'dev' };
 
 const latestRecord = {
   id: 'deploy-1',
@@ -410,7 +413,13 @@ describe('部署历史与回滚：入口与确认', () => {
       '~/pages/application/detail/helm-deploy/deploy-history.vue',
     );
     render(deployHistory, {
-      props: { envDisplayName: '需求联调', envName: 'feat-demo', laneName: '', skipInitialFetch: false },
+      props: {
+        envDisplayName: '需求联调',
+        envItem,
+        envName: 'feat-demo',
+        laneName: '',
+        skipInitialFetch: false,
+      },
       global: { plugins: [createPinia(), i18nPlugin] },
     });
     // 表格行渲染完成（stub 表格 + 插槽列）
@@ -437,7 +446,15 @@ describe('部署历史与回滚：入口与确认', () => {
         '~/pages/application/detail/helm-deploy/preview-rollback.vue',
       );
       const { emitted } = render(previewRollback, {
-        props: { isShow: true, appName: 'app-a', envName, envDisplayName, deployID: 'deploy-0', trafficLaneName: '' },
+        props: {
+          isShow: true,
+          appName: 'app-a',
+          envItem: { ...envItem, name: envName },
+          envName,
+          envDisplayName,
+          deployID: 'deploy-0',
+          trafficLaneName: '',
+        },
         global: { plugins: [createPinia(), i18nPlugin] },
       });
       expect(await screen.findByText(expectedName)).toBeVisible();

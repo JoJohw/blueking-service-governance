@@ -146,7 +146,7 @@
   const { t } = useI18n();
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
-  const { getPermission } = useSpaceRolePermission();
+  const { getEnvPermission } = useSpaceRolePermission();
 
   const deployFormRef = ref<InstanceType<typeof QuicklyDeployForm>>();
   const targetEnvFormRef = ref();
@@ -169,7 +169,10 @@
   const targetIsProdEnv = computed(() =>
     hasTargetSelector.value ? targetEnv.value?.type === 'production' : props.isProdEnv,
   );
-  const permission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, targetEnv.value));
+  const permission = computed(() => {
+    const env = targetEnv.value;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
 
   /** 规范化目标环境的初始副本数，无有效正整数时统一使用 1。 */
   function getInitialReplicas(replicas?: number) {

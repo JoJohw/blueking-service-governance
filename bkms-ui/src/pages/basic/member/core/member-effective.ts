@@ -77,7 +77,6 @@ const APP_GROUP_KEYS: readonly string[] = [...APP_ENTITY_PERMISSION_KEYS, ...APP
 export function computeMemberEffectivePermissions(
   roles: EffectiveRole[],
   options: {
-    availablePermissionKeys?: string[];
     envList?: EnvOutput[];
   } = {},
 ): MemberEffectivePermissions {

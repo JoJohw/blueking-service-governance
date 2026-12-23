@@ -162,6 +162,7 @@
     :app-name="appDetailStore.app"
     :deploy-i-d="previewRollbackConfig.historyID"
     :env-display-name="envDisplayName"
+    :env-item="envItem"
     :env-name="envName"
     :traffic-lane-name="laneName"
     @success="handleRollbackSuccess"
@@ -175,6 +176,7 @@
   import { useDebounce } from '@vueuse/core';
   import { Button, Input, Sideslider } from 'bkui-vue';
   import { HelmDeployRecordOutputObj } from '~/@types/v1/deploy';
+  import { EnvOutput } from '~/@types/v1/env';
   import { PERMISSION_KEY } from '~/common/permissions';
   import { filterTimeFormat } from '~/common/util';
   import Layout from '~/components/skeleton/skeleton-layout';
@@ -189,6 +191,7 @@
 
   interface IProps {
     envDisplayName?: string;
+    envItem?: EnvOutput;
     envName: string;
     initialLoading?: boolean;
     laneName: string;
@@ -204,8 +207,11 @@
   }>();
 
   const appDetailStore = useAppDetail();
-  const { getPermission } = useSpaceRolePermission();
-  const permission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, props.envName));
+  const { getEnvPermission } = useSpaceRolePermission();
+  const permission = computed(() => {
+    const env = props.envItem;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
 
   const searchValue = ref('');
   const debouncedSearch = useDebounce(searchValue, 300);

@@ -507,7 +507,7 @@
   const spaceStore = useSpaceStore();
   const { getDeployStatusInfo } = useDeployStatusMap();
   const { formatDateString } = useTime();
-  const { deployLoading, getPermission } = useSpaceRolePermission();
+  const { deployLoading, getEnvPermission } = useSpaceRolePermission();
 
   // URL query 参数名：携带该参数时进入对应环境的环境变量配置视图。
   const ENV_VARS_QUERY = 'envVars';
@@ -564,8 +564,18 @@
       const hasDeployRecord = deployStatuses.length > 0;
       // 未配置集群资源的环境无法部署；仅就绪且没有部署记录的环境展示首次部署入口。
       const canDeploy = !!env.name && env.status !== 'NotReady' && deployStatuses.length === 0;
-      const deployTarget = { displayName: env.displayName, name: env.name, type: env.type };
-      const deployPermission = getPermission(PERMISSION_KEY.ENV_DEPLOY, deployTarget);
+      const deployTarget =
+        env.id && env.name
+          ? {
+              id: env.id,
+              name: env.name,
+              displayName: env.displayName,
+              type: env.type,
+              kind: 'feature',
+              sourceEnv: env.sourceEnv,
+            }
+          : undefined;
+      const deployPermission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, deployTarget);
       const deployDenied = !deployPermission.allowed;
 
       return {

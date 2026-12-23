@@ -111,9 +111,12 @@
     ++buildUrlSeq;
   });
   const { buildIframeUrl } = useMonitorIframe('application', { apm_submenu: 0, needMenu: false });
-  const { getPermission, retryRoles, rolesError, rolesLoading } = useSpaceRolePermission();
-  const envReady = computed(() => Boolean(currentEnv.value?.name));
-  const apmAllowed = computed(() => getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, currentEnv.value).allowed);
+  const { getEnvPermission, retryRoles, rolesError, rolesLoading } = useSpaceRolePermission();
+  const envReady = computed(() => {
+    const env = currentEnv.value;
+    return Boolean(env?.id && env.name);
+  });
+  const apmAllowed = computed(() => getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, currentEnv.value).allowed);
 
   const { fields } = useUrlQuerySync({
     apmQuery: {

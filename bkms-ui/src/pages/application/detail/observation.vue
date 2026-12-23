@@ -201,10 +201,13 @@
   const iframeTarget = ref<{ filters: MonitorIframeSetParamsPayload; pending?: { appChanged: boolean } }>();
 
   const apmConfigMissing = ref(false);
-  const { getPermission, retryRoles, rolesError, rolesLoading } = useSpaceRolePermission();
-  const envReady = computed(() => Boolean(trpcDeployStore.curEnvItem?.name));
+  const { getEnvPermission, retryRoles, rolesError, rolesLoading } = useSpaceRolePermission();
+  const envReady = computed(() => {
+    const env = trpcDeployStore.curEnvItem;
+    return Boolean(env?.id && env.name);
+  });
   const apmAllowed = computed(
-    () => getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, trpcDeployStore.curEnvItem).allowed,
+    () => getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, trpcDeployStore.curEnvItem).allowed,
   );
   const isInitializingEnvFromUrl = ref(false);
 

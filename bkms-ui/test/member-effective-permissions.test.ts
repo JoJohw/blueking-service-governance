@@ -48,7 +48,7 @@ function makeRole(partial: Partial<EffectiveRole> & { name: string; roleCode: st
 
 describe('computeMemberEffectivePermissions', () => {
   it('returns empty groups when the member has no roles', () => {
-    const result = computeMemberEffectivePermissions([], { availablePermissionKeys: ALL_KEYS });
+    const result = computeMemberEffectivePermissions([]);
     expect(result.hasAdminRole).toBe(false);
     expect(result.totalPermissions).toBe(0);
     expect(result.groups.map(group => group.id)).toEqual(['app', 'env-manage', 'space-manage']);
@@ -74,9 +74,7 @@ describe('computeMemberEffectivePermissions', () => {
       permissions: ['space.view', 'app.view', 'app.observation.view', 'env.view', 'env.deploy'],
     });
 
-    const result = computeMemberEffectivePermissions([adminRole, prodDeployer], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([adminRole, prodDeployer]);
 
     expect(result.hasAdminRole).toBe(true);
     expect(findItem(result, ADMIN_ONLY_MEMBER_ROLE_KEY)?.scopes[0]?.sourceRoles.map(r => r.name)).toEqual(['管理员']);
@@ -141,9 +139,7 @@ describe('computeMemberEffectivePermissions', () => {
       ],
     });
 
-    const result = computeMemberEffectivePermissions([developer, testEnvAdmin], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([developer, testEnvAdmin]);
 
     expect(result.hasAdminRole).toBe(false);
     expect(findItem(result, ADMIN_ONLY_MEMBER_ROLE_KEY)).toBeUndefined();
@@ -198,9 +194,7 @@ describe('computeMemberEffectivePermissions', () => {
     });
 
     // 同应用范围（全部应用）合并不同环境范围
-    const sameAppUnion = computeMemberEffectivePermissions([testEnvAdmin, prodDeployer], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const sameAppUnion = computeMemberEffectivePermissions([testEnvAdmin, prodDeployer]);
     const mergedDeploy = findItem(sameAppUnion, 'env.deploy');
     expect(mergedDeploy?.scopes).toHaveLength(1);
     expect(mergedDeploy?.scopes[0]?.appScope?.mode).toBe('all');
@@ -223,9 +217,7 @@ describe('computeMemberEffectivePermissions', () => {
       permissions: ['space.view', 'app.view', 'app.edit', 'app.observation.view', 'env.view', 'env.deploy'],
     });
 
-    const diffScopeUnion = computeMemberEffectivePermissions([prodDeployer, appOps], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const diffScopeUnion = computeMemberEffectivePermissions([prodDeployer, appOps]);
 
     const splitDeploy = findItem(diffScopeUnion, 'env.deploy');
     expect(splitDeploy?.scopes).toHaveLength(2);
@@ -274,9 +266,7 @@ describe('computeMemberEffectivePermissions', () => {
       permissions: ['app.edit', 'env.create'],
     });
 
-    const result = computeMemberEffectivePermissions([devEditAppA, prodEditAppB], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([devEditAppA, prodEditAppB]);
 
     // 尽管两个角色 envScope 完全不同，app.edit 不区分环境，直接合并为一条仅含应用集合的作用域
     const appEdit = findItem(result, 'app.edit');
@@ -315,7 +305,6 @@ describe('computeMemberEffectivePermissions', () => {
     });
 
     const absorbed = computeMemberEffectivePermissions([prodTypeRole, prodNamedRole], {
-      availablePermissionKeys: ALL_KEYS,
       envList,
     });
     const deploy = findItem(absorbed, 'env.deploy');
@@ -343,7 +332,7 @@ describe('computeMemberEffectivePermissions', () => {
       envScope: { mode: 'types', envTypes: ['development'], envs: [] },
       permissions: ['env.deploy'],
     });
-    const mergedApps = computeMemberEffectivePermissions([appA, appB], { availablePermissionKeys: ALL_KEYS });
+    const mergedApps = computeMemberEffectivePermissions([appA, appB]);
     const appDeploy = findItem(mergedApps, 'env.deploy');
     expect(appDeploy?.scopes).toHaveLength(1);
     expect(appDeploy?.scopes[0]?.appScope?.apps.map(a => a.id)).toEqual(['app-a', 'app-b']);
@@ -374,9 +363,7 @@ describe('computeMemberEffectivePermissions', () => {
       permissions: ['env.deploy'],
     });
 
-    const result = computeMemberEffectivePermissions([allAppsRole, appRole], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([allAppsRole, appRole]);
 
     const deploy = findItem(result, 'env.deploy');
     expect(deploy?.scopes).toHaveLength(2);
@@ -396,9 +383,7 @@ describe('computeMemberEffectivePermissions', () => {
       permissions: ['space.view', 'custom.audit'],
     });
 
-    const result = computeMemberEffectivePermissions([builtinAdmin, customExtra], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([builtinAdmin, customExtra]);
 
     expect(findItem(result, 'app.observation.view')).toBeUndefined();
     expect(findItem(result, ADMIN_ONLY_MEMBER_ROLE_KEY)).toBeDefined();
@@ -421,9 +406,7 @@ describe('computeMemberEffectivePermissions', () => {
       },
     });
 
-    const result = computeMemberEffectivePermissions([builtinScoped], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([builtinScoped]);
 
     const deploy = findItem(result, 'env.deploy');
     expect(deploy?.scopes).toHaveLength(1);
@@ -452,7 +435,6 @@ describe('computeMemberEffectivePermissions', () => {
     });
 
     const result = computeMemberEffectivePermissions([typeRole, oldEnvRole], {
-      availablePermissionKeys: ALL_KEYS,
       envList,
     });
 
@@ -471,9 +453,7 @@ describe('computeMemberEffectivePermissions', () => {
     const first = makeRole({ roleCode: 'r1', name: '角色1', permissions: ['env.deploy'], ...scope });
     const second = makeRole({ roleCode: 'r2', name: '角色2', permissions: ['env.deploy'], ...scope });
 
-    const result = computeMemberEffectivePermissions([first, second], {
-      availablePermissionKeys: ALL_KEYS,
-    });
+    const result = computeMemberEffectivePermissions([first, second]);
 
     const deploy = findItem(result, 'env.deploy');
     expect(deploy?.scopes).toHaveLength(1);

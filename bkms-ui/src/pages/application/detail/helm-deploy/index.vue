@@ -157,6 +157,7 @@
         <deployHistory
           v-else
           :env-display-name="curEnvItem?.displayName"
+          :env-item="curEnvItem"
           :env-name="curEnv"
           :initial-loading="deployHistoryLoading"
           :lane-name="curLaneName"
@@ -202,7 +203,7 @@
   const route = useRoute();
   const router = useRouter();
   const appDetailStore = useAppDetail();
-  const { getPermission } = useSpaceRolePermission();
+  const { getEnvPermission } = useSpaceRolePermission();
   // 部署应用
   const {
     laneList,
@@ -262,7 +263,10 @@
   // 泳道
   const curLaneName = ref('');
   const moreOperationsRef = ref<InstanceType<typeof Popover>>();
-  const curEnvPermission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, curEnvItem.value));
+  const curEnvPermission = computed(() => {
+    const env = curEnvItem.value;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
   const curEnvButtonPermission = computed(() => ({
     loading: curEnvPermission.value.loading,
     disabled: !curEnvPermission.value.allowed,

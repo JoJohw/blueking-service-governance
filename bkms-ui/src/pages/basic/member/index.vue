@@ -311,6 +311,7 @@
               :app-list="appList"
               :can-manage="canManage"
               :env-list="envList"
+              :error="memberListError"
               :loading="memberListLoading"
               :menu-loading="spaceRolesStore.loading"
               :role-filter="activeId"
@@ -320,6 +321,11 @@
               @refresh="refreshMemberPageData"
             />
             <!-- 视图三：成员视角选中成员的详情 -->
+            <TableException
+              v-else-if="memberListError"
+              type="error"
+              @refresh="refreshMemberPageData"
+            />
             <MemberPerspective
               v-else
               :app-list="appList"
@@ -460,6 +466,8 @@
   const workspaceUsers = ref<WorkspaceUserOutputObj[]>([]);
   /** 成员列表加载状态 */
   const memberListLoading = ref(false);
+  /** 成员列表加载失败状态 */
+  const memberListError = ref(false);
   /** 正在移出角色的成员，用于该行等待提示 */
   const removingUsername = ref('');
   /** 角色成员变更后自增，驱动角色详情成员列表重新拉取 */
@@ -577,10 +585,12 @@
     if (!workspaceID) {
       memberRequestGuard.invalidate();
       workspaceUsers.value = [];
+      memberListError.value = false;
       memberListLoading.value = false;
       return;
     }
     const request = memberRequestGuard.next();
+    memberListError.value = false;
     memberListLoading.value = true;
     try {
       const users = await WorkspaceService.listWorkspaceUsers({ workspaceID });
@@ -591,6 +601,7 @@
       if (!memberRequestGuard.isCurrent(request)) return;
       console.error(error);
       workspaceUsers.value = [];
+      memberListError.value = true;
     } finally {
       if (memberRequestGuard.isCurrent(request)) memberListLoading.value = false;
     }

@@ -516,7 +516,7 @@
   const currentEnvDeployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
   const isFederationEnv = useIsFederationEnv(() => trpcDeployStore.curEnvItem);
   const { getAppDeployStatusInfo } = useDeployStatusMap();
-  const { getPermission } = useSpaceRolePermission();
+  const { getEnvPermission } = useSpaceRolePermission();
   const { t, locale } = useI18n();
   const isEnglish = computed(() => locale.value.startsWith('en'));
   // 状态徽标按中文四字留宽，英文整词会和右侧状态图标挤在一起。
@@ -758,7 +758,10 @@
     () => activeTab.value !== 'overview' && !INLINE_ENV_SELECT_TABS.includes(activeTab.value),
   );
 
-  const curEnvPermission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, trpcDeployStore.curEnvItem));
+  const curEnvPermission = computed(() => {
+    const env = trpcDeployStore.curEnvItem;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
   const curEnvButtonPermission = computed(() => ({
     loading: curEnvPermission.value.loading,
     disabled: !curEnvPermission.value.allowed,

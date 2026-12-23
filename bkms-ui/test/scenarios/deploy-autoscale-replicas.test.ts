@@ -94,7 +94,10 @@ vi.mock('~/composables/use-app-visible-envs', () => ({
 }));
 // 本文件只验证副本数提交逻辑，不验证权限；mock 掉角色权限避免依赖 Pinia 与 fail-closed 置灰
 vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({ getPermission: () => ({ allowed: true, message: '' }) }),
+  useSpaceRolePermission: () => ({
+    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+    getPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
 }));
 vi.mock('~/composables/use-leave-confirm', () => ({
   default: () => ({

@@ -40,8 +40,8 @@ function role(partial: Partial<PermissionRole> & { roleCode: string }): Permissi
   return roleData;
 }
 
-const prod = { appID: 'app-a', envName: 'prod', envType: 'production' };
-const dev = { appID: 'app-a', envName: 'dev', envType: 'development' };
+const prod = { appID: 'app-a', envID: 'env-prod', envName: 'prod', envType: 'production' };
+const dev = { appID: 'app-a', envID: 'env-dev', envName: 'dev', envType: 'development' };
 
 describe('space role permission', () => {
   it('grants nothing to a user without roles', () => {
@@ -77,14 +77,19 @@ describe('space role permission', () => {
         roleCode: 'prod-release',
         members: ['carol'],
         envScope: {
-          envs: [{ id: 'env-prod', name: 'prod', type: 'production' }],
+          envs: [{ id: 'env-prod', name: '生产环境', type: 'production' }],
           envTypes: [],
           mode: 'envs',
         },
       }),
     ];
     expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, { ...prod, envName: 'prod-gz' })).toBe(false);
+    expect(canUseRolePermission(roles, 'carol', DEPLOY, { ...prod, envID: 'env-prod-gz', envName: 'prod-gz' })).toBe(
+      false,
+    );
+    expect(canUseRolePermission(roles, 'carol', DEPLOY, { ...prod, envID: 'env-other', envName: '生产环境' })).toBe(
+      false,
+    );
   });
 
   it('limits a role to the named apps', () => {

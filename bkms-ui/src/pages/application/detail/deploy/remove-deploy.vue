@@ -116,8 +116,11 @@
 
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
-  const { getPermission } = useSpaceRolePermission();
-  const permission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, trpcDeployStore.curEnvItem));
+  const { getEnvPermission } = useSpaceRolePermission();
+  const permission = computed(() => {
+    const env = trpcDeployStore.curEnvItem;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
   const confirmLoading = ref(false);
   const currentEnvName = computed(() => trpcDeployStore.curEnvItem?.name ?? '');
   const formData = ref({

@@ -196,12 +196,13 @@
       appList: AppInfoOutputObj[];
       canManage: boolean;
       envList: EnvOutput[];
+      error?: boolean;
       loading?: boolean;
       menuLoading?: boolean;
       roleFilter?: string;
       users: WorkspaceUserOutputObj[];
     }>(),
-    { loading: false, menuLoading: false },
+    { error: false, loading: false, menuLoading: false },
   );
   const emits = defineEmits<{
     'add-member': [];
@@ -226,7 +227,15 @@
   ]);
 
   const searchValue = useDebouncedRef('', 300) as Ref<string>;
-  const { curExceptionType } = useTableEmpty({ filters: searchValue });
+  const { clearErrorType, curExceptionType, setTypeToError } = useTableEmpty({ filters: searchValue });
+  watch(
+    () => props.error,
+    error => {
+      if (error) setTypeToError();
+      else clearErrorType();
+    },
+    { immediate: true },
+  );
 
   /** 空间角色列表 */
   const roles = computed(() => spaceRolesStore.roles);

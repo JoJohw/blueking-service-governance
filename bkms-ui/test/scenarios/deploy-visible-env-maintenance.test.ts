@@ -58,7 +58,10 @@ vi.mock('vue-router', async () => {
 vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
 // 本文件只验证环境维护态交互，不验证权限；mock 掉角色权限避免 fail-closed 干扰按钮可用性
 vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({ getPermission: () => ({ allowed: true, message: '' }) }),
+  useSpaceRolePermission: () => ({
+    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+    getPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
 }));
 vi.mock('~/api/modules/v1', () => ({
   GpaService: { getAppEnvGPAConfig: vi.fn().mockResolvedValue(null) },

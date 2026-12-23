@@ -101,6 +101,7 @@
   import { Button, Dialog, Divider, Loading, Message } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { PreviewHelmDeployOutput } from '~/@types/v1/deploy';
+  import { EnvOutput } from '~/@types/v1/env';
   import { DeployService } from '~/api/modules/v1';
   import { PERMISSION_KEY } from '~/common/permissions';
   import MsEditor from '~/components/monaco-editor/ms-editor.vue';
@@ -128,14 +129,18 @@
     appName?: string;
     deployID?: string;
     envDisplayName?: string;
+    envItem?: EnvOutput;
     envName?: string;
     trafficLaneName?: string;
   }
 
   // Store
   const appDetailStore = useAppDetail();
-  const { getPermission } = useSpaceRolePermission();
-  const permission = computed(() => getPermission(PERMISSION_KEY.ENV_DEPLOY, props.envName));
+  const { getEnvPermission } = useSpaceRolePermission();
+  const permission = computed(() => {
+    const env = props.envItem;
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+  });
 
   const loading = ref(false);
   const previewData = ref<null | PreviewHelmDeployOutput>(null);

@@ -28,21 +28,16 @@ import { useSpaceStore } from '~/stores/space';
 import { useSpaceRolesStore } from '~/stores/space-roles';
 import { useUserStore } from '~/stores/user';
 
+import type { EnvOutput } from '~/@types/v1/env';
 import type { PermissionRole, RoleTarget } from '~/common/permissions/rules';
+import type { EnvWithSource } from '~/composables/use-env-manager';
 
-export type EnvOperateTarget = EnvOperateTargetObj | null | string | undefined;
+export type EnvOperateTarget = EnvOutput & Required<Pick<EnvOutput, 'id' | 'name'>>;
 
 export interface PermissionResult {
   allowed: boolean;
   loading: boolean;
   message: string;
-}
-
-interface EnvOperateTargetObj {
-  displayName?: string;
-  kind?: string;
-  name?: string;
-  type?: string;
 }
 
 /** 无权限提示里的动作短名，比权限表的全名更口语（如「部署」而非「部署到环境」） */
@@ -68,23 +63,23 @@ export function useSpaceRolePermission() {
   /** 可部署环境权限加载中（每次加载都会重新拉取，期间不沿用旧权限结果） */
   const deployLoading = computed(() => appEnvStore.deployableEnvsLoading);
 
-  /** 特性环境换成来源环境的名字和类型再判定 */
+  /** 特性环境换成来源环境的身份再判定 */
   function toTarget(env: EnvOperateTarget): RoleTarget {
-    const name = typeof env === 'string' ? env : env?.name || '';
-    const declaredType = typeof env === 'string' ? '' : env?.type || '';
-    const envObj = appEnvStore.envList.find(item => item.name === name);
-    if (envObj?.kind === 'feature') {
-      const sourceEnv = getFeatureSourceEnv(envObj, standardEnvMap.value);
-      return { appID: appDetailStore.appID, envName: sourceEnv?.name || '', envType: sourceEnv?.type || '' };
+    if (env.kind === 'feature') {
+      const sourceEnv = getFeatureSourceEnv(env, standardEnvMap.value);
+      if (!sourceEnv) return { appID: appDetailStore.appID };
+      return {
+        appID: appDetailStore.appID,
+        envID: sourceEnv.id,
+        envName: sourceEnv.name,
+        envType: sourceEnv.type,
+      };
     }
-    return { appID: appDetailStore.appID, envName: name, envType: declaredType || envObj?.type || '' };
+    return { appID: appDetailStore.appID, envID: env.id, envName: env.name, envType: env.type };
   }
 
   function envLabel(env: EnvOperateTarget) {
-    if (env && typeof env !== 'string' && env.displayName) return env.displayName;
-    const name = typeof env === 'string' ? env : env?.name || '';
-    const envObj = appEnvStore.envList.find(item => item.name === name);
-    return envObj?.displayName || name || t('该环境');
+    return env.displayName || env.name || t('该环境');
   }
 
   /**
@@ -94,10 +89,9 @@ export function useSpaceRolePermission() {
    */
   function canDeployEnv(env: EnvOperateTarget) {
     const target = toTarget(env);
-    const directName = typeof env === 'string' ? env : env?.name || '';
     const deployableEnvNames = appEnvStore.deployableEnvNames;
     const canDeploySourceEnv = Boolean(target.envName && deployableEnvNames.has(target.envName));
-    const canDeployDirectEnv = Boolean(directName && deployableEnvNames.has(directName));
+    const canDeployDirectEnv = deployableEnvNames.has(env.name);
     return canDeploySourceEnv || canDeployDirectEnv;
   }
 
@@ -149,6 +143,15 @@ export function useSpaceRolePermission() {
     return { allowed, loading: false, message: allowed ? '' : deniedMessage(permission, env) };
   }
 
+  /** 环境未就绪时 fail-closed，仍如实反映权限加载态；供页面统一调用，避免重复判空与字段展开 */
+  function getEnvPermission(permission: string, env?: EnvWithSource | null): PermissionResult {
+    if (!env?.id || !env.name) {
+      const loading = permission === PERMISSION_KEY.ENV_DEPLOY ? deployLoading.value : rolesLoading.value;
+      return { allowed: false, loading, message: '' };
+    }
+    return getPermission(permission, env as EnvOperateTarget);
+  }
+
   function deniedMessage(permission: string, env: EnvOperateTarget) {
     const actionKey =
       PERMISSION_ACTION[permission] || PERMISSION_LIST.find(item => item.key === permission)?.operation || permission;
@@ -172,5 +175,5 @@ export function useSpaceRolePermission() {
     { immediate: true },
   );
 
-  return { deployLoading, getPermission, retryRoles, rolesError, rolesLoading };
+  return { deployLoading, getEnvPermission, getPermission, retryRoles, rolesError, rolesLoading };
 }
