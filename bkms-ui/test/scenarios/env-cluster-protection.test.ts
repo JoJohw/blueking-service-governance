@@ -44,6 +44,7 @@ const mocks = vi.hoisted(() => ({
   getEnv: vi.fn(),
   message: vi.fn(),
   updateEnvCluster: vi.fn(),
+  envPermission: { allowed: true, loading: false, message: '' },
   store: { current: undefined as EnvStoreStub | undefined },
 }));
 
@@ -75,6 +76,11 @@ vi.mock('~/stores/env-detail', async () => {
 });
 vi.mock('~/stores/space', () => ({
   useSpaceStore: () => ({ currentSpace: 'ws-1', workspaceDetail: { bkSystems: { bkBCSProjectID: 'project-1' } } }),
+}));
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({
+    getEnvPermission: () => mocks.envPermission,
+  }),
 }));
 vi.mock('~/components/cluster-selector/use-cluster-selector', async () => {
   const { ref } = await import('vue');
@@ -126,6 +132,7 @@ const deployedApp = { appID: 'app-id-2', appName: 'payment-service', appType: 't
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.envPermission = { allowed: true, loading: false, message: '' };
   mocks.store.current!.currentEnv = makeEnv();
   mocks.getEnv.mockResolvedValue(makeEnv());
   mocks.updateEnvCluster.mockResolvedValue({});
@@ -216,5 +223,23 @@ describe('环境管理：集群信息编辑保护', () => {
     expect(screen.getByLabelText('集群选择器')).toBeVisible();
     expect(mocks.message).not.toHaveBeenCalledWith(expect.objectContaining({ theme: 'success' }));
     expect(mocks.store.current!.syncSavedEnv).not.toHaveBeenCalled();
+  });
+
+  it('无 env.edit 权限时基本信息、集群资源编辑与删除环境按钮应禁用', async () => {
+    mocks.envPermission = {
+      allowed: false,
+      loading: false,
+      message: '暂无 env-a 环境的编辑权限，请联系空间管理员申请。',
+    };
+    await renderPage();
+
+    const editButtons = screen.getAllByRole('button', { name: '编辑' });
+    expect(editButtons).toHaveLength(2);
+    editButtons.forEach(button => expect(button).toBeDisabled());
+    expect(screen.getByRole('button', { name: '删除环境' })).toBeDisabled();
+
+    await userEvent.click(editButtons[1]);
+    expect(mocks.getEnv).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('集群选择器')).not.toBeInTheDocument();
   });
 });

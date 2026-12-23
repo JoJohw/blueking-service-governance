@@ -207,27 +207,32 @@
         >
           <template #default="{ row }">
             <template v-if="!editStates[row.id].editing">
-              <Button
+              <PermissionButton
                 class="mr-[16px]"
+                :permission="props.actionPermission"
                 text
                 theme="primary"
                 @click="editRow(row)"
               >
                 {{ $t('编辑') }}
-              </Button>
-              <PopConfirm
-                :content="$t('确认删除该环境变量？')"
-                trigger="click"
-                width="288"
-                @confirm="deleteVariable(row)"
-              >
-                <Button
-                  text
-                  theme="primary"
+              </PermissionButton>
+              <span v-bk-tooltips="actionTooltip">
+                <PopConfirm
+                  :content="$t('确认删除该环境变量？')"
+                  :disabled="actionDisabled"
+                  trigger="click"
+                  width="288"
+                  @confirm="deleteVariable(row)"
                 >
-                  {{ $t('删除') }}
-                </Button>
-              </PopConfirm>
+                  <Button
+                    :disabled="actionDisabled"
+                    text
+                    theme="primary"
+                  >
+                    {{ $t('删除') }}
+                  </Button>
+                </PopConfirm>
+              </span>
             </template>
             <!-- 编辑态：保存、取消 -->
             <template v-else>
@@ -274,6 +279,7 @@
   import SensitiveValuePlaceholder from './sensitive-value-placeholder.vue';
 
   import type { EnvVarConflictedInfoOutputObj } from '~/@types/envvars';
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   // 定义环境变量配置接口
   export interface EnvVariableConfig {
@@ -296,6 +302,8 @@
 
   const props = withDefaults(
     defineProps<{
+      // 行操作权限（编辑/删除/新增/保存），省略时不限制
+      actionPermission?: PermissionButtonState;
       // 新增行保存：父级在这里发请求，Promise 结束前该行重复提交会被忽略；
       // 失败时组件清掉在途标记并保留编辑态便于重试，错误提示由父级请求层负责
       createRow?: (item: EnvVariableConfig) => Promise<void> | void;
@@ -316,6 +324,18 @@
       searchKeyword: '',
     },
   );
+
+  const actionPermissionActive = computed(() =>
+    Boolean(props.actionPermission && !props.actionPermission.ignorePermission),
+  );
+  const actionDisabled = computed(
+    () => actionPermissionActive.value && Boolean(props.actionPermission?.disabled || props.actionPermission?.loading),
+  );
+  const actionTooltip = computed(() => ({
+    content:
+      actionPermissionActive.value && props.actionPermission?.disabled ? props.actionPermission.tooltip || '' : '',
+    disabled: !actionPermissionActive.value || !props.actionPermission?.disabled || !props.actionPermission.tooltip,
+  }));
 
   const emit = defineEmits<{
     clear: [];
@@ -567,6 +587,7 @@
 
   // 添加变量
   function addVariable() {
+    if (actionDisabled.value) return;
     // 是否已存在新加的行
     const hasAddRow = Array.from(editStateMap.value.values()).some(state => state.add);
     if (hasAddRow) {
@@ -626,6 +647,7 @@
 
   // 删除变量
   function deleteVariable(row: VariableItem) {
+    if (actionDisabled.value) return;
     // 保存被删除的项数据（纯数据，不包含id）
     const cleanRow = getCleanRow(row);
 
@@ -637,6 +659,7 @@
 
   // 编辑单行
   function editRow(row: VariableItem) {
+    if (actionDisabled.value) return;
     // 取消其他行的编辑状态
     const itemsToRemove: string[] = [];
 
@@ -689,6 +712,7 @@
 
   // 保存单行
   async function saveRow(row: VariableItem) {
+    if (actionDisabled.value) return;
     try {
       await runWithLock(row.id, async () => {
         const valid = await tableValidate();

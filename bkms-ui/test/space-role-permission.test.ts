@@ -19,7 +19,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { availablePermissions, PERMISSION_KEY } from '../src/common/permissions';
-import { canUseRolePermission, canViewApm, rolesGranting } from '../src/common/permissions/rules';
+import { canUsePermission, rolesGranting } from '../src/common/permissions/rules';
 
 import type { PermissionRole } from '../src/common/permissions/rules';
 
@@ -45,18 +45,18 @@ const dev = { appID: 'app-a', envID: 'env-dev', envName: 'dev', envType: 'develo
 
 describe('space role permission', () => {
   it('grants nothing to a user without roles', () => {
-    expect(canUseRolePermission([], 'carol', DEPLOY, prod)).toBe(false);
+    expect(canUsePermission([], 'carol', DEPLOY, prod)).toBe(false);
   });
 
   it('grants a permission when the role covers everything', () => {
     const roles = [role({ roleCode: 'developer', members: ['carol'] })];
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
-    expect(canUseRolePermission(roles, 'dave', DEPLOY, prod)).toBe(false);
+    expect(canUsePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
+    expect(canUsePermission(roles, 'dave', DEPLOY, prod)).toBe(false);
   });
 
   it('denies a role that does not have the permission item', () => {
     const roles = [role({ roleCode: 'operator', members: ['carol'], permissions: ['env.view'] })];
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(false);
+    expect(canUsePermission(roles, 'carol', DEPLOY, prod)).toBe(false);
   });
 
   it('limits a role to its environment types', () => {
@@ -67,8 +67,8 @@ describe('space role permission', () => {
         envScope: { envs: [], envTypes: ['development', 'test'], mode: 'types' },
       }),
     ];
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, dev)).toBe(true);
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(false);
+    expect(canUsePermission(roles, 'carol', DEPLOY, dev)).toBe(true);
+    expect(canUsePermission(roles, 'carol', DEPLOY, prod)).toBe(false);
   });
 
   it('limits a role to the named environments only', () => {
@@ -83,13 +83,9 @@ describe('space role permission', () => {
         },
       }),
     ];
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, { ...prod, envID: 'env-prod-gz', envName: 'prod-gz' })).toBe(
-      false,
-    );
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, { ...prod, envID: 'env-other', envName: '生产环境' })).toBe(
-      false,
-    );
+    expect(canUsePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
+    expect(canUsePermission(roles, 'carol', DEPLOY, { ...prod, envID: 'env-prod-gz', envName: 'prod-gz' })).toBe(false);
+    expect(canUsePermission(roles, 'carol', DEPLOY, { ...prod, envID: 'env-other', envName: '生产环境' })).toBe(false);
   });
 
   it('limits a role to the named apps', () => {
@@ -100,8 +96,8 @@ describe('space role permission', () => {
         appScope: { apps: [{ id: 'app-b', name: '应用 B' }], mode: 'apps' },
       }),
     ];
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(false);
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, { ...prod, appID: 'app-b' })).toBe(true);
+    expect(canUsePermission(roles, 'carol', DEPLOY, prod)).toBe(false);
+    expect(canUsePermission(roles, 'carol', DEPLOY, { ...prod, appID: 'app-b' })).toBe(true);
   });
 
   it('unions the roles a user holds', () => {
@@ -117,8 +113,8 @@ describe('space role permission', () => {
         envScope: { envs: [], envTypes: ['production'], mode: 'types' },
       }),
     ];
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, dev)).toBe(true);
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
+    expect(canUsePermission(roles, 'carol', DEPLOY, dev)).toBe(true);
+    expect(canUsePermission(roles, 'carol', DEPLOY, prod)).toBe(true);
     expect(rolesGranting(roles, 'carol', DEPLOY, prod).map(item => item.roleCode)).toEqual(['prod-release']);
   });
 
@@ -131,7 +127,7 @@ describe('space role permission', () => {
       }),
     ];
     // fail-closed：环境类型未知时视为不覆盖，不再兜底放行
-    expect(canUseRolePermission(roles, 'carol', DEPLOY, { appID: 'app-a', envName: '', envType: '' })).toBe(false);
+    expect(canUsePermission(roles, 'carol', DEPLOY, { appID: 'app-a', envName: '', envType: '' })).toBe(false);
   });
 
   it('lets observation data follow environments only, ignoring the app scope', () => {
@@ -142,22 +138,99 @@ describe('space role permission', () => {
       members: ['carol'],
       permissions: [PERMISSION_KEY.APP_OBSERVATION_VIEW],
     });
-    expect(canViewApm([appOnly], 'carol', { envName: 'dev', envType: 'development' })).toBe(true);
-    expect(canViewApm([appOnly], 'carol', prod)).toBe(false);
+    expect(
+      canUsePermission([appOnly], 'carol', PERMISSION_KEY.APP_OBSERVATION_VIEW, {
+        envName: 'dev',
+        envType: 'development',
+      }),
+    ).toBe(true);
+    expect(canUsePermission([appOnly], 'carol', PERMISSION_KEY.APP_OBSERVATION_VIEW, prod)).toBe(false);
   });
 
   it('denies observation data to custom roles without the permission item', () => {
     const noItem = role({ roleCode: 'no-item', members: ['carol'], permissions: ['app.view'] });
     const builtin = role({ roleCode: 'operator', builtin: true, members: ['dave'], permissions: [] });
-    expect(canViewApm([noItem], 'carol', prod)).toBe(false);
-    expect(canViewApm([builtin], 'dave', prod)).toBe(true);
+    expect(canUsePermission([noItem], 'carol', PERMISSION_KEY.APP_OBSERVATION_VIEW, prod)).toBe(false);
+    expect(canUsePermission([builtin], 'dave', PERMISSION_KEY.APP_OBSERVATION_VIEW, prod)).toBe(true);
   });
 
   it('grants observation data to every builtin role', () => {
     for (const code of ['admin', 'developer', 'sre', 'operator'] as const) {
       const builtinRole = role({ roleCode: code, builtin: true, members: ['dave'], permissions: [] });
-      expect(canViewApm([builtinRole], 'dave', prod)).toBe(true);
+      expect(canUsePermission([builtinRole], 'dave', PERMISSION_KEY.APP_OBSERVATION_VIEW, prod)).toBe(true);
     }
+  });
+});
+
+describe('environment management permissions', () => {
+  it('matches env.edit/delete by env scope only, ignoring app scope', () => {
+    const editor = role({
+      roleCode: 'env-editor',
+      appScope: { apps: [{ id: 'app-b', name: '应用 B' }], mode: 'apps' },
+      envScope: { envs: [{ id: 'env-prod', name: '生产环境', type: 'production' }], envTypes: [], mode: 'envs' },
+      members: ['carol'],
+      permissions: [PERMISSION_KEY.ENV_EDIT, PERMISSION_KEY.ENV_DELETE],
+    });
+    expect(canUsePermission([editor], 'carol', PERMISSION_KEY.ENV_EDIT, prod)).toBe(true);
+    expect(canUsePermission([editor], 'carol', PERMISSION_KEY.ENV_DELETE, prod)).toBe(true);
+    expect(canUsePermission([editor], 'carol', PERMISSION_KEY.ENV_EDIT, dev)).toBe(false);
+    expect(canUsePermission([editor], 'dave', PERMISSION_KEY.ENV_EDIT, prod)).toBe(false);
+  });
+
+  it('matches env.edit by env type and rejects unknown env type', () => {
+    const typeEditor = role({
+      roleCode: 'type-editor',
+      envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+      members: ['carol'],
+      permissions: [PERMISSION_KEY.ENV_EDIT],
+    });
+    expect(canUsePermission([typeEditor], 'carol', PERMISSION_KEY.ENV_EDIT, { envType: 'test' })).toBe(true);
+    expect(canUsePermission([typeEditor], 'carol', PERMISSION_KEY.ENV_EDIT, prod)).toBe(false);
+    expect(canUsePermission([typeEditor], 'carol', PERMISSION_KEY.ENV_EDIT, {})).toBe(false);
+  });
+
+  it('allows env.create only for all environments or matching env types', () => {
+    const allCreator = role({
+      roleCode: 'all-creator',
+      members: ['carol'],
+      permissions: [PERMISSION_KEY.ENV_CREATE],
+    });
+    const typedCreator = role({
+      roleCode: 'typed-creator',
+      envScope: { envs: [], envTypes: ['test', 'development'], mode: 'types' },
+      members: ['dave'],
+      permissions: [PERMISSION_KEY.ENV_CREATE],
+    });
+    const namedCreator = role({
+      roleCode: 'named-creator',
+      envScope: { envs: [{ id: 'env-prod', name: 'prod', type: 'production' }], envTypes: [], mode: 'envs' },
+      members: ['eve'],
+      permissions: [PERMISSION_KEY.ENV_CREATE],
+    });
+
+    expect(canUsePermission([allCreator], 'carol', PERMISSION_KEY.ENV_CREATE)).toBe(true);
+    expect(canUsePermission([allCreator], 'carol', PERMISSION_KEY.ENV_CREATE, { envType: 'production' })).toBe(true);
+    expect(canUsePermission([typedCreator], 'dave', PERMISSION_KEY.ENV_CREATE)).toBe(true);
+    expect(canUsePermission([typedCreator], 'dave', PERMISSION_KEY.ENV_CREATE, { envType: 'test' })).toBe(true);
+    expect(canUsePermission([typedCreator], 'dave', PERMISSION_KEY.ENV_CREATE, { envType: 'production' })).toBe(false);
+    expect(canUsePermission([namedCreator], 'eve', PERMISSION_KEY.ENV_CREATE)).toBe(false);
+    expect(canUsePermission([namedCreator], 'eve', PERMISSION_KEY.ENV_CREATE, { envType: 'production' })).toBe(false);
+    expect(canUsePermission([allCreator], 'dave', PERMISSION_KEY.ENV_CREATE)).toBe(false);
+  });
+
+  it('checks space.edit only by membership and permission item', () => {
+    const editor = role({
+      roleCode: 'space-editor',
+      appScope: { apps: [{ id: 'app-b', name: '应用 B' }], mode: 'apps' },
+      envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+      members: ['carol'],
+      permissions: [PERMISSION_KEY.SPACE_EDIT],
+    });
+    const other = role({ roleCode: 'other', members: ['dave'], permissions: [PERMISSION_KEY.ENV_EDIT] });
+
+    expect(canUsePermission([editor], 'carol', PERMISSION_KEY.SPACE_EDIT)).toBe(true);
+    expect(canUsePermission([editor], 'dave', PERMISSION_KEY.SPACE_EDIT)).toBe(false);
+    expect(canUsePermission([other], 'dave', PERMISSION_KEY.SPACE_EDIT)).toBe(false);
   });
 });
 

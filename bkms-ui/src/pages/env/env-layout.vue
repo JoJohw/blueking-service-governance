@@ -49,6 +49,7 @@
     </div>
     <template #side-header>
       <EnvDetailSelector
+        :create-permission="createEnvButtonPermission"
         :current-env-name="currentEnv?.displayName || currentEnv?.name"
         :current-env-type="currentEnv?.type"
         :env-list="envDetailStore.envList"
@@ -76,11 +77,14 @@
   import { DEFAULT_ENV_DETAIL_MENU, isEnvDetailMenu } from '~/composables/use-env-manager';
   import { FORBIDDEN_REASON, useForbiddenRedirect } from '~/composables/use-forbidden-redirect';
   import { getEnvMenuList } from '~/composables/use-router-menu';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { ENV_DETAIL_ERROR, useEnvDetailStore } from '~/stores/env-detail';
   import { useSpaceStore } from '~/stores/space';
 
   import EnvDetailSelector from './components/env-detail-selector.vue';
   import CreateEnv from './create-env.vue';
+
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   const route = useRoute();
   const router = useRouter();
@@ -96,6 +100,13 @@
     },
   });
   const isShowCreateEnv = ref(false);
+  const { getCreateEnvPermission } = useSpaceRolePermission();
+  const createEnvPermission = computed(() => getCreateEnvPermission());
+  const createEnvButtonPermission = computed<PermissionButtonState>(() => ({
+    disabled: !createEnvPermission.value.allowed,
+    loading: createEnvPermission.value.loading,
+    tooltip: createEnvPermission.value.message,
+  }));
 
   const currentEnv = computed(() => envDetailStore.currentEnv);
   const ERROR_STATE_MAP = {
@@ -150,6 +161,7 @@
 
   /** 打开侧栏前先收起环境选择下拉，避免浮层压在遮罩之上 */
   function handleCreateEnv() {
+    if (!createEnvPermission.value.allowed) return;
     isShowCreateEnv.value = true;
   }
 

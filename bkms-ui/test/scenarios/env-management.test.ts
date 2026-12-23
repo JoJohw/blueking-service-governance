@@ -73,6 +73,11 @@ vi.mock('vue-router', async () => {
   return createRouterMock({ route: { path: '/ws-1/env', name: 'env', params: { space: 'ws-1' } } });
 });
 vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({
+    getCreateEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
+}));
 
 // CreateEnv / PublicEnvVarsSideslider 不在本场景验证范围：
 // 前者 setup 依赖 pinia store，后者挂载即调未 mock 的 EnvvarsService（会拖垮渲染树）→ 契约 stub

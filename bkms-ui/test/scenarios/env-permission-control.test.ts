@@ -2973,4 +2973,35 @@ describe('环境列表：可部署的人', () => {
     await flushPromises();
     expect(textOf(wrapper)).toContain('无人可部署');
   });
+
+  it('无 env.create 权限时新建环境按钮禁用并展示权限提示', async () => {
+    setRoles([role({ roleCode: 'viewer', members: ['alice'], permissions: ['env.view'] })]);
+    mocks.listEnvs.mockResolvedValue([{ id: 'env-prod', name: 'prod', displayName: '生产', type: 'production' }]);
+    mocks.listWorkspaceEnvDeployers.mockResolvedValue([]);
+    const wrapper = mount(EnvList, { global: globalConfig() });
+    await flushPromises();
+
+    const createButton = buttonsWithText(wrapper, '新建环境')[0] as HTMLButtonElement;
+    expect(createButton.disabled).toBe(true);
+    expect(createButton.getAttribute('data-tooltip')).toBe('暂无创建环境的权限，请联系空间管理员申请。');
+  });
+
+  it('按环境类型授予 env.create 时新建环境按钮可用', async () => {
+    setRoles([
+      role({
+        envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+        roleCode: 'env-creator',
+        members: ['alice'],
+        permissions: ['env.create'],
+      }),
+    ]);
+    mocks.listEnvs.mockResolvedValue([{ id: 'env-test', name: 'test', displayName: '测试', type: 'test' }]);
+    mocks.listWorkspaceEnvDeployers.mockResolvedValue([]);
+    const wrapper = mount(EnvList, { global: globalConfig() });
+    await flushPromises();
+
+    const createButton = buttonsWithText(wrapper, '新建环境')[0] as HTMLButtonElement;
+    expect(createButton.disabled).toBe(false);
+    expect(createButton.hasAttribute('data-tooltip')).toBe(false);
+  });
 });

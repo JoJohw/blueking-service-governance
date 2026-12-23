@@ -21,8 +21,11 @@
  * 空间 Token 有已接入集群 / 空间 Token 无已接入集群 / 平台 Token 沿用项目集群 → V = 3。
  * 模拟接口、路由及空间配置；选择器按 list 与 extension 契约渲染。
  */
+import { nextTick } from 'vue';
+
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/vue';
+import { mount } from '@vue/test-utils';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateEnv from '~/pages/env/create-env.vue';
 
@@ -33,6 +36,8 @@ const mocks = vi.hoisted(() => ({
   listBcsClusters: vi.fn(),
   listCandidates: vi.fn(),
   push: vi.fn(),
+  createEnv: vi.fn(),
+  getCreateEnvPermission: vi.fn(),
 }));
 
 vi.mock('vue-i18n', async () => (await import('../helpers/mock-i18n')).i18nMockFactory());
@@ -42,12 +47,17 @@ vi.mock('vue-router', async () => {
 });
 vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
 vi.mock('~/stores/frontend-features', () => ({ useFrontendFeaturesStore: () => mocks.features }));
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({
+    getCreateEnvPermission: (envType?: string) => mocks.getCreateEnvPermission(envType),
+  }),
+}));
 vi.mock('~/api/modules/bkmsserver', () => ({
   ApiServerService: { ListClustersByProject: mocks.listBcsClusters },
 }));
 vi.mock('~/api/modules/v1', () => ({
   BkintegrationsBkmonitorService: { listApms: vi.fn().mockResolvedValue({ results: [] }) },
-  EnvService: {},
+  EnvService: { createEnv: mocks.createEnv },
   WorkspaceClustersService: { listClusterCandidates: mocks.listCandidates },
   WorkspaceService: {
     getWorkspace: vi.fn().mockResolvedValue({ bkSystems: { bkBCSProjectCode: 'demo', bkBCSProjectID: 'project-1' } }),
@@ -72,6 +82,7 @@ beforeEach(() => {
   mocks.features.enableWorkspaceClusterToken = true;
   mocks.listCandidates.mockResolvedValue(candidates);
   mocks.listBcsClusters.mockResolvedValue([{ id: 'BCS-K8S-3', name: '容器项目集群', type: 'single' }]);
+  mocks.getCreateEnvPermission.mockReturnValue({ allowed: true, loading: false, message: '' });
 });
 
 async function openDrawer() {
@@ -96,6 +107,7 @@ async function openDrawer() {
     },
   });
   await drawer.rerender({ isShow: true });
+  return drawer;
 }
 
 describe('新建环境：按空间 Token 开关选择集群', () => {
@@ -126,5 +138,36 @@ describe('新建环境：按空间 Token 开关选择集群', () => {
     expect(await screen.findByText('容器项目集群')).toBeInTheDocument();
     expect(mocks.listCandidates).not.toHaveBeenCalled();
     expect(screen.queryByText('接入集群', { exact: true })).not.toBeInTheDocument();
+  });
+
+  it('当无目标环境分类的创建权限时，应禁用提交并拦截创建请求', async () => {
+    mocks.getCreateEnvPermission.mockImplementation((envType?: string) =>
+      envType === 'production'
+        ? { allowed: false, loading: false, message: '暂无 生产 环境的创建权限，请联系空间管理员申请。' }
+        : { allowed: true, loading: false, message: '' },
+    );
+    const wrapper = mount(CreateEnv, {
+      props: { isShow: false },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: {
+          ClusterSelector: true,
+          EnvCategoryDescription: true,
+          NamespaceSelector: true,
+        },
+      },
+    });
+    await wrapper.setProps({ isShow: true });
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+
+    expect((state.allowedEnvTypes as Set<string>).has('production')).toBe(false);
+    expect((state.allowedEnvTypes as Set<string>).has('test')).toBe(true);
+
+    state.formData = { ...(state.formData as object), type: 'production' };
+    await nextTick();
+    expect((state.confirmPermission as { disabled: boolean }).disabled).toBe(true);
+    await (state.handleConfirm as () => Promise<void>)();
+    expect(mocks.createEnv).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 });

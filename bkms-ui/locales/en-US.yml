@@ -3313,3 +3313,5 @@ BSCP: BSCP
 '权限加载失败，请重试': 'Failed to load permissions. Please retry.'
 '角色权限加载失败': 'Failed to load role permissions'
 '请稍后重试，或联系空间管理员': 'Please retry later or contact a space admin'
+'暂无{action}的权限，请联系空间管理员申请。': 'You do not have permission to {action}. Please contact the space administrator to apply.'
+'暂无 {app} 应用的{action}权限，请联系空间管理员申请。': 'You do not have permission to {action} in the {app} application. Please contact the space administrator to apply.'

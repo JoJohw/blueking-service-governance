@@ -61,6 +61,11 @@ vi.mock('~/components/cluster-selector/use-cluster-selector', async () => {
   return { default: () => ({ loading: ref(false), clusterData: ref([]), getClusterList: vi.fn() }) };
 });
 vi.mock('~/composables/use-env-manager', () => ({ envTypeAvatarColorMap: {}, envTypeTagClassMap: {} }));
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({
+    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
+}));
 vi.mock('~/common/util', () => ({
   formatTimeByTimezone: (value: string) => value,
   parseCss: (value: number | string) => (typeof value === 'number' ? `${value}px` : value),

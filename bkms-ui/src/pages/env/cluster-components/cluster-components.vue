@@ -136,43 +136,47 @@
             <!-- 右侧：操作按钮 -->
             <div class="flex items-center gap-[8px] flex-shrink-0 ml-[16px]">
               <!-- Agones 应用 & bcs-ingress-controller组件，支持端口池 -->
-              <Button
+              <PermissionButton
                 v-if="group.appType === 'agones' && item.addon.name === 'bcs-ingress-controller'"
                 outline
+                :permission="editPermission"
                 size="small"
                 theme="primary"
                 @click="handleGoPortPool"
               >
                 {{ $t('配置端口池') }}
                 <span v-if="portPoolCount > 0">: {{ $t('共 {0} 个', [portPoolCount]) }}</span>
-              </Button>
-              <Button
+              </PermissionButton>
+              <PermissionButton
                 v-if="supportsAction(item.addon, 'install')"
                 outline
+                :permission="editPermission"
                 size="small"
                 theme="primary"
                 @click="handleInstall(item.addon)"
               >
                 {{ $t('安装') }}
-              </Button>
-              <Button
+              </PermissionButton>
+              <PermissionButton
                 v-if="supportsAction(item.addon, 'upgrade')"
                 outline
+                :permission="editPermission"
                 size="small"
                 theme="primary"
                 @click="handleUpgrade(item.addon)"
               >
                 {{ $t('更新') }}
-              </Button>
-              <Button
+              </PermissionButton>
+              <PermissionButton
                 v-if="supportsAction(item.addon, 'uninstall')"
                 outline
+                :permission="editPermission"
                 size="small"
                 theme="danger"
                 @click="handleUninstall(item.addon)"
               >
                 {{ $t('卸载') }}
-              </Button>
+              </PermissionButton>
             </div>
           </div>
         </div>
@@ -194,7 +198,7 @@
 <script setup lang="ts">
   import { type Component, type Ref, computed, inject, nextTick, provide, ref, toRef, watch } from 'vue';
 
-  import { Button, InfoBox, Message, Tag } from 'bkui-vue';
+  import { InfoBox, Message, Tag } from 'bkui-vue';
   import { Info, Success, Warn } from 'bkui-vue/lib/icon';
   import { useI18n } from 'vue-i18n';
   import { useRouter } from 'vue-router';
@@ -207,6 +211,8 @@
   import { useSpaceStore } from '~/stores/space';
 
   import InstallSideslider from './install-sideslider.vue';
+
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   // 应用类型分组中的组件项
   interface AddonItem {
@@ -226,6 +232,7 @@
 
   interface Props {
     autoExpandAppType?: string;
+    editPermission: PermissionButtonState;
     envId: string;
     hasClusterConfig?: boolean;
   }
@@ -512,6 +519,7 @@
 
   // 确认安装/更新组件
   async function handleConfirmInstall(data: Record<string, unknown>) {
+    if (props.editPermission?.disabled) return;
     if (!props.envId || !currentComponentName.value) return;
 
     submittingComponentName.value = currentComponentName.value;
@@ -539,6 +547,7 @@
 
   // 跳转到端口池配置页面
   function handleGoPortPool() {
+    if (props.editPermission?.disabled) return;
     router.push({
       name: 'clusterPortPool',
       params: { envId: props.envId },
@@ -548,6 +557,7 @@
 
   // 安装组件
   function handleInstall(addon: ClusterAddonInfoOutput) {
+    if (props.editPermission?.disabled) return;
     currentComponentName.value = addon?.name || '';
     currentAddon.value = addon;
     isUpdateMode.value = false;
@@ -556,6 +566,7 @@
 
   // 卸载组件
   function handleUninstall(addon: ClusterAddonInfoOutput) {
+    if (props.editPermission?.disabled) return;
     InfoBox({
       type: 'warning',
       title: t('确认卸载'),
@@ -586,6 +597,7 @@
 
   // 更新组件
   function handleUpgrade(addon: ClusterAddonInfoOutput) {
+    if (props.editPermission?.disabled) return;
     currentComponentName.value = addon?.name || '';
     currentAddon.value = addon;
     isUpdateMode.value = true;

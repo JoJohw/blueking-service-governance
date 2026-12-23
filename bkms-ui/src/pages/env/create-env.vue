@@ -74,6 +74,7 @@
             <Select.Option
               v-for="item in envTypeList"
               :key="item.id"
+              :disabled="!allowedEnvTypes.has(item.id)"
               :name="item.name"
               :value="item.id"
             >
@@ -205,13 +206,14 @@
           />
         </Form.FormItem>
         <Form.FormItem>
-          <Button
+          <PermissionButton
             :loading="isLoading"
+            :permission="confirmPermission"
             theme="primary"
             @click="handleConfirm"
           >
             {{ $t('确定') }}
-          </Button>
+          </PermissionButton>
           <Button
             class="ml-[8px]"
             @click="handleClose"
@@ -242,11 +244,14 @@
   import useClusterSelector from '~/components/cluster-selector/use-cluster-selector';
   import { envTypeMap } from '~/composables/use-env-manager';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useFrontendFeaturesStore } from '~/stores/frontend-features';
   import { useSpaceStore } from '~/stores/space';
 
   import EnvCategoryDescription from './components/env-category-description.vue';
   import ProjectSelector from './components/project-selector/project-selector.vue';
+
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface ClusterInfo {
     clusterID: string;
@@ -335,6 +340,16 @@
   const isLoading = ref(false);
   const formRef = ref();
   const envTypeList = Object.entries(envTypeMap).map(([id, config]) => ({ id, name: config.name }));
+  const { getCreateEnvPermission } = useSpaceRolePermission();
+  const allowedEnvTypes = computed(
+    () => new Set(envTypeList.filter(item => getCreateEnvPermission(item.id).allowed).map(item => item.id)),
+  );
+  const createPermission = computed(() => getCreateEnvPermission(formData.value.type || undefined));
+  const confirmPermission = computed<PermissionButtonState>(() => ({
+    disabled: !createPermission.value.allowed,
+    loading: createPermission.value.loading,
+    tooltip: createPermission.value.message,
+  }));
   const rules = ref({
     name: [
       {
@@ -387,6 +402,7 @@
 
   // 确认创建环境
   const handleConfirm = async () => {
+    if (!createPermission.value.allowed) return;
     const isValid = await formRef.value?.validate().catch(() => false);
     if (!isValid) return;
     isLoading.value = true;

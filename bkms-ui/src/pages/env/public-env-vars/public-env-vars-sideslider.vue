@@ -32,7 +32,8 @@
       <!-- 操作栏：新增按钮 + Tab 筛选 + 搜索 -->
       <div class="flex items-center justify-between flex-wrap">
         <div class="flex items-center gap-[8px]">
-          <Button
+          <PermissionButton
+            :permission="actionPermission"
             theme="primary"
             @click="handleCreate"
           >
@@ -41,18 +42,22 @@
               :width="24"
             />
             {{ $t('新增环境变量') }}
-          </Button>
-          <Button @click="showImportSlider = true">
+          </PermissionButton>
+          <PermissionButton
+            :permission="actionPermission"
+            @click="handleOpenImport"
+          >
             <i class="bkms-icon bkms-icon-daoru mr-[6px] bkms-text-secondary"></i>
             {{ $t('导入') }}
-          </Button>
-          <Button
+          </PermissionButton>
+          <PermissionButton
             :loading="isExporting"
+            :permission="actionPermission"
             @click="handleExport"
           >
             <i class="bkms-icon bkms-icon-daochu mr-[6px] bkms-text-secondary"></i>
             {{ $t('导出') }}
-          </Button>
+          </PermissionButton>
         </div>
         <Radio.Group
           v-model="activeTab"
@@ -202,18 +207,20 @@
               <span class="text-[12px] bkms-text-secondary">{{ $t('内置环境变量，不能操作') }}</span>
             </template>
             <template v-else>
-              <Button
+              <PermissionButton
+                :permission="actionPermission"
                 text
                 theme="primary"
                 @click="handleEdit(row)"
-                >{{ $t('编辑') }}</Button
+                >{{ $t('编辑') }}</PermissionButton
               >
-              <Button
+              <PermissionButton
                 class="ml-[16px]"
+                :permission="actionPermission"
                 text
                 theme="primary"
                 @click="handleDelete(row)"
-                >{{ $t('删除') }}</Button
+                >{{ $t('删除') }}</PermissionButton
               >
             </template>
           </template>
@@ -256,10 +263,11 @@
   import { computed, ref, watch } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
-  import { Alert, Button, Radio, SearchSelect, Sideslider, Tag } from 'bkui-vue';
+  import { Alert, Radio, SearchSelect, Sideslider, Tag } from 'bkui-vue';
   import { Plus } from 'bkui-vue/lib/icon';
   import { useI18n } from 'vue-i18n';
   import { EnvvarsService } from '~/api/modules/v1';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import { sortByDate } from '~/common/util';
   import CustomFilter from '~/components/custom-filter.vue';
   import SensitiveValuePlaceholder from '~/components/editable-variable-table/sensitive-value-placeholder.vue';
@@ -270,6 +278,7 @@
   import { getScopeDisplay } from '~/composables/use-scope-display';
   import useSearchFilter from '~/composables/use-search-filter';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import useTableEmpty from '~/composables/use-table-empty';
 
   import DeleteEnvVarDialog from './delete-env-var-dialog.vue';
@@ -281,6 +290,7 @@
     ExportPublicScopedEnvVarsRequest,
     ScopedEnvVarOutputObj,
   } from '~/@types/v1/envvars';
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface Emits {
     (e: 'update:visible', value: boolean): void;
@@ -303,6 +313,13 @@
     get: () => props.visible,
     set: (val: boolean) => emit('update:visible', val),
   });
+  const { getSpacePermission } = useSpaceRolePermission();
+  const spaceEditPermission = computed(() => getSpacePermission(PERMISSION_KEY.SPACE_EDIT));
+  const actionPermission = computed<PermissionButtonState>(() => ({
+    disabled: !spaceEditPermission.value.allowed,
+    loading: spaceEditPermission.value.loading,
+    tooltip: spaceEditPermission.value.message,
+  }));
 
   const publicEnvVarTableRef = ref();
   const list = ref<ScopedEnvVarOutputObj[]>([]);
@@ -455,12 +472,14 @@
 
   /** 新增 */
   function handleCreate() {
+    if (!spaceEditPermission.value.allowed) return;
     editingVar.value = null;
     isShowFormDialog.value = true;
   }
 
   /** 删除 */
   function handleDelete(row: ScopedEnvVarOutputObj) {
+    if (!spaceEditPermission.value.allowed) return;
     deletingVar.value = row;
     isShowDeleteDialog.value = true;
   }
@@ -473,12 +492,14 @@
 
   /** 编辑 */
   function handleEdit(row: ScopedEnvVarOutputObj) {
+    if (!spaceEditPermission.value.allowed) return;
     editingVar.value = row;
     isShowFormDialog.value = true;
   }
 
   /** 导出工作空间的全部公共环境变量 */
   function handleExport() {
+    if (!spaceEditPermission.value.allowed) return;
     if (!props.space) return;
     return exportFile({
       request: () =>
@@ -541,6 +562,11 @@
 
     if (keyItem) keyItem.children = toChildren(keySet, hasEmptyKey);
     if (valueItem) valueItem.children = toChildren(valueSet, hasEmptyValue);
+  }
+
+  function handleOpenImport() {
+    if (!spaceEditPermission.value.allowed) return;
+    showImportSlider.value = true;
   }
 
   function handlePreviewRequest(file: File) {

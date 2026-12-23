@@ -173,7 +173,7 @@
   const emits = defineEmits<IEmits>();
 
   /** 内置权限模型是系统固定说明，与空间实际授权无关，始终全量展示 */
-  const tableData: Row[] = PERMISSION_LIST;
+  const tableData: Row[] = PERMISSION_LIST.map(item => ({ ...item }));
 
   /** 「资源类型」列按连续相同的资源合并，跟着权限清单走，增删权限项不用改这里 */
   const mergeCellsConfig = tableData.reduce<MergeCells[]>((cells, item, index) => {

@@ -16,11 +16,14 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { PERMISSION_KEY, PERMISSION_LIST } from './catalog';
+import { PERMISSION_LIST } from './catalog';
 
+import type { PermissionItem, PermissionKey } from './catalog';
 import type { RoleOutputObj, RoleResourceOutputObj } from '~/@types/v1/workspace';
 
-const PERMISSION_ITEM_MAP = new Map(PERMISSION_LIST.map(item => [item.key, item]));
+const PERMISSION_ITEM_MAP = new Map<string, PermissionItem>(PERMISSION_LIST.map(item => [item.key, item]));
+
+const BUILTIN_ROLE_KEYS = new Set<string>(['admin', 'developer', 'operator', 'sre']);
 
 /** 权限规则依赖的角色字段：由消费方保证响应结构完整 */
 export type PermissionRole = Required<
@@ -50,24 +53,14 @@ export function availablePermissions(keys: string[]) {
     .filter((item): item is { key: string; operation: string; resource: string } => Boolean(item));
 }
 
-/** 判断成员在指定目标上是否拥有某权限（取多角色并集） */
-export function canUseRolePermission(
+/** 通用权限判定：按 PERMISSION_LIST 里的 scope/envTarget 元数据匹配应用与环境范围 */
+export function canUsePermission(
   roles: PermissionRole[],
   username: string,
-  permission: string,
-  target: RoleTarget,
+  permission: PermissionKey,
+  target: RoleTarget = {},
 ) {
   return rolesGranting(roles, username, permission, target).length > 0;
-}
-
-/** APM 只看环境范围；内置角色保留原模板权限，自定义角色需要显式勾选 */
-export function canViewApm(roles: PermissionRole[], username: string, target: RoleTarget) {
-  return roles.some(
-    role =>
-      role.members.includes(username) &&
-      (role.builtin || role.permissions.includes(PERMISSION_KEY.APP_OBSERVATION_VIEW)) &&
-      roleCoversEnv(role, target),
-  );
 }
 
 /** 应用范围：指定应用时按 apps[].id 判断 */
@@ -89,12 +82,53 @@ export function roleCoversEnv(role: PermissionRole, target: RoleTarget) {
 }
 
 /** 成员权限取所有角色的并集；这里返回实际授予该权限的角色 */
-export function rolesGranting(roles: PermissionRole[], username: string, permission: string, target: RoleTarget) {
+export function rolesGranting(
+  roles: PermissionRole[],
+  username: string,
+  permission: PermissionKey,
+  target: RoleTarget = {},
+) {
   return roles.filter(
-    role =>
-      role.members.includes(username) &&
-      role.permissions.includes(permission) &&
-      roleCoversApp(role, target.appID) &&
-      roleCoversEnv(role, target),
+    role => roleGrantsPermission(role, username, permission) && roleCoversTarget(role, permission, target),
   );
+}
+
+function getPermissionItem(permission: PermissionKey): PermissionItem {
+  const item = PERMISSION_ITEM_MAP.get(permission);
+  if (!item) throw new Error(`未登记的权限项：${permission}`);
+  return item;
+}
+
+/** 创建环境：仅「全部环境」或「按环境类型」可覆盖（指定环境不包含之后新建的环境） */
+function roleCoversEnvCreate(role: PermissionRole, envType?: string) {
+  if (role.envScope.mode === 'all') return true;
+  if (role.envScope.mode !== 'types' || !role.envScope.envTypes.length) return false;
+  return !envType || role.envScope.envTypes.includes(envType);
+}
+
+/** 按权限项元数据判断角色是否覆盖目标的应用/环境范围 */
+function roleCoversTarget(role: PermissionRole, permission: PermissionKey, target: RoleTarget) {
+  const item = getPermissionItem(permission);
+  if (item.scope === 'space') return true;
+  const appCovered = roleCoversApp(role, target.appID);
+  const envCovered =
+    item.envTarget === 'create' ? roleCoversEnvCreate(role, target.envType) : roleCoversEnv(role, target);
+  switch (item.scope) {
+    case 'app':
+      return appCovered;
+    case 'env':
+      return envCovered;
+    case 'app-env':
+      return appCovered && envCovered;
+    default:
+      return false;
+  }
+}
+
+/** 角色是否具备权限项：成员命中后看显式权限列表，内置角色按目录布尔值兜底 */
+function roleGrantsPermission(role: PermissionRole, username: string, permission: PermissionKey) {
+  if (!role.members.includes(username)) return false;
+  if (role.permissions.includes(permission)) return true;
+  if (!role.builtin || !role.roleCode || !BUILTIN_ROLE_KEYS.has(role.roleCode)) return false;
+  return Boolean(getPermissionItem(permission)[role.roleCode as 'admin' | 'developer' | 'operator' | 'sre']);
 }

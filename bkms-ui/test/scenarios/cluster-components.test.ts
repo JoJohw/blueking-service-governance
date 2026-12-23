@@ -92,7 +92,7 @@ const oneAddon = [
   },
 ];
 
-function renderPage(addons: unknown[] = [], autoExpandAppType?: string) {
+function renderPage(addons: unknown[] = [], autoExpandAppType?: string, editPermission?: Record<string, unknown>) {
   v1Fetch.config.prefix = '/api/bkms/v1/bkms-server';
   mocks.request.mockResolvedValue({ addons });
   mocks.listPortPools.mockResolvedValue({ portPools: [] });
@@ -100,7 +100,12 @@ function renderPage(addons: unknown[] = [], autoExpandAppType?: string) {
   const pinia = createPinia();
   setActivePinia(pinia);
   return render(ClusterComponents, {
-    props: { envId: 'env-1', hasClusterConfig: true, autoExpandAppType },
+    props: {
+      envId: 'env-1',
+      hasClusterConfig: true,
+      autoExpandAppType,
+      editPermission: editPermission ?? { disabled: false, loading: false, tooltip: '' },
+    },
     global: { plugins: [pinia, i18nPlugin] },
   });
 }
@@ -191,5 +196,19 @@ describe('集群组件列表（S17）', () => {
     const installBtn = await screen.findByText('安装');
     await userEvent.click(installBtn);
     expect(await screen.findByText('安装组件侧滑')).toBeTruthy();
+  });
+
+  it('无 env.edit 权限时组件操作按钮应禁用且不打开侧滑', async () => {
+    const { getByText, queryByText } = renderPage(oneAddon, undefined, {
+      disabled: true,
+      loading: false,
+      tooltip: '暂无 env-1 环境的编辑权限，请联系空间管理员申请。',
+    });
+    await screen.findByText(/必选组件/);
+    await userEvent.click(getByText(/必选组件/));
+    const installButton = (await screen.findByText('安装')).closest('button') as HTMLButtonElement;
+    expect(installButton.disabled).toBe(true);
+    await userEvent.click(installButton);
+    expect(queryByText('安装组件侧滑')).toBeNull();
   });
 });

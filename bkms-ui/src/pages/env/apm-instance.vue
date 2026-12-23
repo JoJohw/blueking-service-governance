@@ -21,13 +21,14 @@
   <div class="p-[16px] bkms-bg-card rounded-bkms-card">
     <div class="flex items-center justify-between mb-[8px]">
       <span class="text-[14px] bkms-text-secondary">{{ $t('APM 实例') }}</span>
-      <Button
+      <PermissionButton
         class="bkms-bg-card"
         outline
+        :permission="switchPermission"
         @click="handleOpenSwitchApm"
       >
         {{ $t('切换 APM 实例') }}
-      </Button>
+      </PermissionButton>
     </div>
     <div class="flex items-center gap-[8px]">
       <span class="text-[14px] font-700 bkms-text-title">{{ currentApm?.name || '--' }}</span>
@@ -177,9 +178,13 @@
   import { ApmOutput, GetEnvApmOutput } from '~/@types/v1/bkintegrations-bkmonitor';
   import { EnvOutput } from '~/@types/v1/env';
   import { BkintegrationsBkmonitorService } from '~/api/modules/v1';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import { useCopy } from '~/composables/use-copy';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useSpaceStore } from '~/stores/space';
+
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   // 特殊值：表示"新建 APM"
   const CREATE_NEW_APM_ID = -1;
@@ -198,6 +203,13 @@
   const { t } = useI18n();
   const { copyText } = useCopy();
   const spaceStore = useSpaceStore();
+  const { getEnvPermission } = useSpaceRolePermission();
+  const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, props.data));
+  const switchPermission = computed<PermissionButtonState>(() => ({
+    disabled: !editPermission.value.allowed,
+    loading: editPermission.value.loading,
+    tooltip: editPermission.value.message,
+  }));
 
   const apmList = ref<ApmOutput[]>([]);
   const apmListLoading = ref(false);
@@ -302,6 +314,7 @@
 
   // 确认切换 APM
   async function handleConfirmSwitchApm() {
+    if (!editPermission.value.allowed) return;
     const isValid = await formRef.value?.validate().catch(() => false);
     if (!isValid) return;
 
@@ -331,6 +344,7 @@
 
   // 打开切换 APM 弹窗
   function handleOpenSwitchApm() {
+    if (!editPermission.value.allowed) return;
     formData.value.targetApmID = undefined;
     formData.value.confirmName = '';
     switchApmDialogVisible.value = true;

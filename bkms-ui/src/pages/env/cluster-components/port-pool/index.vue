@@ -47,7 +47,8 @@
     </template>
     <div class="mt-[52px] px-[24px] py-[16px] h-[calc(100%-52px)]">
       <div class="flex items-center justify-between mb-[16px]">
-        <Button
+        <PermissionButton
+          :permission="editButtonPermission"
           theme="primary"
           @click="handleCreatePortPool"
         >
@@ -56,7 +57,7 @@
             :width="24"
           />
           {{ $t('新建端口池') }}
-        </Button>
+        </PermissionButton>
       </div>
       <Table
         :data="tableData"
@@ -142,23 +143,25 @@
           min-width="140"
         >
           <template #default="{ row }: { row: PortPoolConfigOutputObj }">
-            <Button
+            <PermissionButton
               class="mr-[16px]"
               :disabled="row.poolItems?.some((_item: PortPoolItemOutput) => row.status === 'Deleting')"
+              :permission="editButtonPermission"
               text
               theme="primary"
               @click="handleEditPortPool(row)"
             >
               {{ $t('编辑') }}
-            </Button>
-            <Button
+            </PermissionButton>
+            <PermissionButton
               :disabled="row.poolItems?.some((_item: PortPoolItemOutput) => row.status === 'Deleting')"
+              :permission="editButtonPermission"
               text
               theme="primary"
               @click="handleDeletePortPool(row)"
             >
               {{ $t('删除') }}
-            </Button>
+            </PermissionButton>
           </template>
         </TableColumn>
       </Table>
@@ -218,11 +221,15 @@
   import { EnvDetailOutput } from '~/@types/v1/env';
   import { PortPoolConfigOutputObj, PortPoolItemInput, PortPoolItemOutput } from '~/@types/v1/port-pool';
   import { EnvService, PortPoolService } from '~/api/modules/v1';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { envDetailLocation } from '~/composables/use-env-manager';
   import useInterval from '~/composables/use-interval';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
 
   import ProtPoolSideslider from './prot-pool-sideslider.vue';
+
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface ConfirmData {
     name: string;
@@ -247,6 +254,13 @@
 
   const isLoading = ref(true);
   const envDetail = ref<EnvDetailOutput>({} as EnvDetailOutput);
+  const { getEnvPermission } = useSpaceRolePermission();
+  const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetail.value));
+  const editButtonPermission = computed<PermissionButtonState>(() => ({
+    disabled: !editPermission.value.allowed,
+    loading: editPermission.value.loading,
+    tooltip: editPermission.value.message,
+  }));
   const portPoolList = ref<PortPoolConfigOutputObj[]>([]);
   const pagination = ref({
     current: 1,
@@ -288,6 +302,7 @@
   /** 确认删除端口池 */
   // 由于后台接口原因（涉及到云上监听器的删除），删除资源池时，重新拉取列表不会立即生效
   async function handleConfirmDelete() {
+    if (!editPermission.value.allowed) return;
     if (!deleteTarget.value || !props.envId) return;
     isDeleting.value = true;
     try {
@@ -308,6 +323,7 @@
 
   /** 确认提交端口池 */
   async function handleConfirmPortPool(data: ConfirmData) {
+    if (!editPermission.value.allowed) return;
     const { poolItems } = data;
     isSubmitting.value = true;
     try {
@@ -338,6 +354,7 @@
 
   /** 新建端口池 */
   function handleCreatePortPool() {
+    if (!editPermission.value.allowed) return;
     isEdit.value = false;
     editData.value = null;
     isShowSideslider.value = true;
@@ -345,12 +362,14 @@
 
   /** 删除端口池 - 打开确认弹窗 */
   function handleDeletePortPool(row: PortPoolConfigOutputObj) {
+    if (!editPermission.value.allowed) return;
     deleteTarget.value = row;
     isShowDelete.value = true;
   }
 
   /** 编辑端口池 */
   function handleEditPortPool(row: PortPoolConfigOutputObj) {
+    if (!editPermission.value.allowed) return;
     isEdit.value = true;
     editData.value = row;
     isShowSideslider.value = true;

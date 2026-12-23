@@ -164,12 +164,13 @@
                 >
                   {{ selectedEnvName }}
                 </Tag>
-                <Button
+                <PermissionButton
                   class="ml-auto shrink-0"
+                  :permission="editButtonPermission"
                   @click="handleBasicInfoEdit"
                 >
                   {{ $t('编辑') }}
-                </Button>
+                </PermissionButton>
               </div>
               <div class="flex flex-wrap items-center gap-x-[40px] gap-y-[12px] mt-[16px]">
                 <FieldItem
@@ -307,6 +308,8 @@
       <BkmsContent
         class="info-title shadow-[0_2px_4px_0_var(--bkms-shadow-card)]"
         collapsible
+        :edit-disabled="!editPermission.allowed"
+        :edit-disabled-tips="editPermission.message"
         :editing="clusterResources.isEdit"
         :show-edit-icon="!clusterResources.isEdit"
         :title="$t('集群资源')"
@@ -465,6 +468,7 @@
         <div class="px-[16px] py-[16px] bkms-bg-card">
           <ClusterComponents
             :auto-expand-app-type="focusedAppType"
+            :edit-permission="editButtonPermission"
             :env-id="envId"
             :has-cluster-config="hasClusterConfig"
           />
@@ -472,13 +476,14 @@
       </BkmsContent>
 
       <div class="flex items-center gap-[12px] mt-[8px]">
-        <Button
+        <PermissionButton
           class="shrink-0"
+          :permission="deleteButtonPermission"
           theme="danger"
-          @click="deleteEnvActionRef?.show(envData)"
+          @click="handleDeleteEnv"
         >
           {{ $t('删除环境') }}
-        </Button>
+        </PermissionButton>
         <div class="flex items-center gap-[4px] text-[12px] min-w-0">
           <ExclamationCircleShape class="text-[14px] text-bkms-warning-2 shrink-0" />
           <span class="bkms-text-body">
@@ -510,10 +515,12 @@
   import { EnvAppDeployStatusOutput, EnvDetailOutput, UpdateEnvBasicInfoInput } from '~/@types/v1/env';
   import { BkintegrationsKubeinsightService, EnvService } from '~/api/modules/v1';
   import { BKMS_REGEX } from '~/common/const';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import { formatTimeByTimezone } from '~/common/util';
   import useClusterSelector from '~/components/cluster-selector/use-cluster-selector';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { envTypeAvatarColorMap, envTypeTagClassMap } from '~/composables/use-env-manager';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useEnvDetailStore } from '~/stores/env-detail';
   import { useFrontendFeaturesStore } from '~/stores/frontend-features';
   import { useSpaceStore } from '~/stores/space';
@@ -524,6 +531,8 @@
   import EnvPolarisBinding from './components/env-polaris-binding.vue';
   import DeployedAppsWarning from './components/project-selector/deployed-apps-warning.vue';
   import ProjectSelector from './components/project-selector/project-selector.vue';
+
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   const props = defineProps<{
     env?: string;
@@ -550,6 +559,19 @@
   const formattedCreatedAt = computed(() => (envData.value.createdAt ? new Date(envData.value.createdAt) : ''));
   const formData = ref<EnvDetailOutput>({} as EnvDetailOutput);
   const hasClusterConfig = computed(() => !!envData.value?.cluster?.clusterID);
+  const { getEnvPermission } = useSpaceRolePermission();
+  const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envData.value));
+  const deletePermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_DELETE, envData.value));
+  const editButtonPermission = computed<PermissionButtonState>(() => ({
+    disabled: !editPermission.value.allowed,
+    loading: editPermission.value.loading,
+    tooltip: editPermission.value.message,
+  }));
+  const deleteButtonPermission = computed<PermissionButtonState>(() => ({
+    disabled: !deletePermission.value.allowed,
+    loading: deletePermission.value.loading,
+    tooltip: deletePermission.value.message,
+  }));
 
   // 基础信息-相关逻辑
   const basicInfoFormRef = ref<InstanceType<typeof Form> | null>(null);
@@ -585,6 +607,7 @@
 
   // 基础信息确认
   async function handleBasicInfoConfirm() {
+    if (!editPermission.value.allowed) return;
     try {
       await basicInfoFormRef.value?.validate();
       basicInfoLoading.value = true;
@@ -598,6 +621,7 @@
 
   // 基础信息编辑模式
   function handleBasicInfoEdit() {
+    if (!editPermission.value.allowed) return;
     formData.value.displayName = envData.value.displayName;
     formData.value.type = envData.value.type;
     isBasicInfoEditing.value = true;
@@ -610,6 +634,10 @@
   });
   const showDeployedWarning = ref(false);
   const deleteEnvActionRef = ref<InstanceType<typeof DeleteEnvAction>>();
+  function handleDeleteEnv() {
+    if (!deletePermission.value.allowed) return;
+    deleteEnvActionRef.value?.show(envData.value);
+  }
   const warningDeployedApps = ref<EnvAppDeployStatusOutput[]>([]);
   let clusterEditSequence = 0;
 
@@ -634,6 +662,7 @@
 
   // 修改集群前重新检查已部署应用，避免使用页面加载时的旧详情放行。
   async function handleClusterResourcesEdit() {
+    if (!editPermission.value.allowed) return;
     if (!envId.value) return;
     const current = ++clusterEditSequence;
     const requestedEnvId = envId.value;
@@ -669,6 +698,7 @@
   const clusterResourcesFormRef = ref<InstanceType<typeof Form>>();
   // 修改集群资源数据
   async function handleClusterConfirm() {
+    if (!editPermission.value.allowed) return;
     try {
       await clusterResourcesFormRef.value?.validate();
       clusterResources.value.loading = true;

@@ -123,7 +123,11 @@
       </div>
       <div class="grid grid-cols-2 h-[40px] -mx-[8px] mt-[8px] border-t border-t-bkms-neutral-5">
         <div
-          class="flex h-full items-center justify-center gap-[6px] text-[12px] bkms-text-body cursor-pointer hover:bg-bkms-neutral-6"
+          v-bk-tooltips="createTooltip"
+          :class="[
+            'flex h-full items-center justify-center gap-[6px] text-[12px] bkms-text-body',
+            createDisabled ? 'cursor-not-allowed bkms-text-disabled' : 'cursor-pointer hover:bg-bkms-neutral-6',
+          ]"
           @click="handleCreate"
         >
           <Plus
@@ -153,6 +157,7 @@
   import { envTypeAvatarColorMap, envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
 
   import type { EnvOutput } from '~/@types/v1/env';
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface Emits {
     (e: 'back'): void;
@@ -162,6 +167,7 @@
   }
 
   interface Props {
+    createPermission?: PermissionButtonState;
     currentEnvName?: string;
     currentEnvType?: string;
     envList: EnvOutput[];
@@ -177,6 +183,11 @@
   });
   const emits = defineEmits<Emits>();
   const { t } = useI18n();
+  const createDisabled = computed(() => Boolean(props.createPermission?.disabled || props.createPermission?.loading));
+  const createTooltip = computed(() => ({
+    content: props.createPermission?.disabled ? props.createPermission.tooltip || '' : '',
+    disabled: !props.createPermission?.disabled || !props.createPermission.tooltip,
+  }));
 
   const popoverRef = ref<InstanceType<typeof Popover> | null>(null);
   const searchInputRef = ref<InstanceType<typeof Input> | null>(null);
@@ -224,6 +235,7 @@
   }
 
   function handleCreate() {
+    if (createDisabled.value) return;
     popoverRef.value?.hide();
     emits('create');
   }

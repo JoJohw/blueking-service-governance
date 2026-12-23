@@ -69,19 +69,27 @@ export interface PermissionItem {
   admin: boolean;
   description: string;
   developer: boolean;
+  /** 资源尚未创建时的环境匹配方式：create 表示按待创建环境类型匹配（如 env.create） */
+  envTarget?: 'create';
   /** 仅管理员角色可用，不对应可授予自定义角色的后端权限 */
   isAdminOnly?: boolean;
   key: string;
   operation: string;
   operator: boolean;
   resource: string;
+  /** 判定生效范围，决定校验空间 / 应用 / 环境中的哪些范围 */
+  scope: PermissionScope;
   sre: boolean;
 }
 
+/** 权限生效范围类型：空间级 / 应用级 / 环境级 / 应用+环境级 */
+export type PermissionScope = 'app' | 'app-env' | 'env' | 'space';
+
 /** 外部调用时记得国际化处理 */
-export const PERMISSION_LIST: PermissionItem[] = [
+export const PERMISSION_LIST = [
   {
     key: PERMISSION_KEY.SPACE_VIEW,
+    scope: 'space',
     resource: '空间',
     operation: '查看空间',
     description: '查看空间基本信息、成员管理、空间配置及操作记录',
@@ -92,6 +100,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.SPACE_EDIT,
+    scope: 'space',
     resource: '空间',
     operation: '编辑空间',
     description:
@@ -103,6 +112,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.SPACE_DELETE,
+    scope: 'space',
     resource: '空间',
     operation: '删除空间',
     description: '',
@@ -113,6 +123,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: ADMIN_ONLY_MEMBER_ROLE_KEY,
+    scope: 'space',
     resource: '空间',
     operation: '成员与角色管理',
     description: '管理空间成员与自定义角色，仅内置「管理员」角色可用，自定义角色不支持授予',
@@ -124,6 +135,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.APP_VIEW,
+    scope: 'app',
     resource: '应用',
     operation: '查看应用',
     description: '查看所选范围内的应用列表、实例运行状态、日志、配置、北极星及操作记录',
@@ -134,6 +146,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.APP_CREATE,
+    scope: 'space',
     resource: '应用',
     operation: '创建应用',
     description: '在当前空间下新建应用',
@@ -144,6 +157,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.APP_EDIT,
+    scope: 'app',
     resource: '应用',
     operation: '编辑应用',
     description: '修改应用配置（部署配置、配置文件、环境变量）、构建配置、网络访问、组件配置及仪表盘等应用设置',
@@ -154,6 +168,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.APP_DELETE,
+    scope: 'app',
     resource: '应用',
     operation: '删除应用',
     description: '',
@@ -164,6 +179,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.ENV_VIEW,
+    scope: 'env',
     resource: '环境',
     operation: '查看环境',
     description: '查看所选范围内的环境列表、基本信息及部署状态',
@@ -175,6 +191,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   {
     /** 应用和环境的「观测数据」页，嵌入监控 APM。APM 只能按环境授权，不区分应用 */
     key: PERMISSION_KEY.APP_OBSERVATION_VIEW,
+    scope: 'env',
     resource: '环境',
     operation: '查看观测数据',
     description: '查看应用与环境「观测数据」页中的监控指标、调用链、日志等可观测数据',
@@ -185,6 +202,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.ENV_DEPLOY,
+    scope: 'app-env',
     resource: '环境',
     operation: '部署到环境',
     description: '在所选环境执行部署、回滚、移除部署、扩缩容、灰度、调整权重、编辑北极星、删除实例及创建特性环境等操作',
@@ -195,6 +213,8 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.ENV_CREATE,
+    scope: 'env',
+    envTarget: 'create',
     resource: '环境',
     operation: '创建环境',
     description: '在所选生效环境范围内新建标准环境（特性环境只需对应环境的「部署到环境」权限即可创建）',
@@ -205,6 +225,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.ENV_EDIT,
+    scope: 'env',
     resource: '环境',
     operation: '编辑环境',
     description: '修改所选环境的基本信息、环境配置（环境变量）及集群组件配置',
@@ -215,6 +236,7 @@ export const PERMISSION_LIST: PermissionItem[] = [
   },
   {
     key: PERMISSION_KEY.ENV_DELETE,
+    scope: 'env',
     resource: '环境',
     operation: '删除环境',
     description: '',
@@ -223,7 +245,10 @@ export const PERMISSION_LIST: PermissionItem[] = [
     sre: true,
     operator: false,
   },
-];
+] as const satisfies readonly PermissionItem[];
+
+/** 合法权限 key 联合类型（排除仅前端展示的成员管理伪权限） */
+export type PermissionKey = Exclude<(typeof PERMISSION_LIST)[number]['key'], typeof ADMIN_ONLY_MEMBER_ROLE_KEY>;
 
 /** 权限展示元数据：名称、说明及是否管理员专属 */
 export interface PermissionMeta {
@@ -239,7 +264,7 @@ export const PERMISSION_META_MAP: Record<string, PermissionMeta> = Object.fromEn
     {
       title: item.operation,
       description: item.description,
-      isAdminOnly: item.isAdminOnly,
+      isAdminOnly: 'isAdminOnly' in item ? item.isAdminOnly : undefined,
     },
   ]),
 );
