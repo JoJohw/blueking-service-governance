@@ -18,6 +18,7 @@
 
 import 'vue-router';
 
+import type { SpaceLandingRouteName } from '~/common/route-names';
 import type { MenuId } from '~/composables/use-menu';
 
 export {};
@@ -29,6 +30,8 @@ declare module 'vue-router' {
     contentPadding?: boolean;
     layout?: 'content' | 'default' | 'empty' | 'main';
     menuId?: 'COMPONENT' | MenuId;
+    /** 切换空间后落到目标空间的对应路由名，不指定则尽量保留当前页 */
+    spaceRedirect?: SpaceLandingRouteName;
     title?: string;
   }
 

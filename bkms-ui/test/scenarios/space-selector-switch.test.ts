@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 /**
- * 场景级测试：空间选择器在 403 等无 space 参数路由下的切换兜底。
+ * 场景级测试：空间选择器切换空间时按路由 meta.spaceRedirect 决定落点。
  *
- * 覆盖：403 路由切空间跳目标空间默认页 → 空间路由切空间保留当前页与 query → V = 2。
+ * 覆盖：403 落应用列表、环境页落环境列表且不保留旧资源参数、未声明落点的页面保留当前页 → V = 3。
  */
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,10 +28,11 @@ import { i18nGlobalMocks } from '../helpers/mock-i18n';
 
 const mocks = vi.hoisted(() => {
   const route: {
+    meta?: Record<string, string>;
     name: string;
     params: Record<string, string>;
     query: Record<string, unknown>;
-  } = { name: '403', params: {}, query: {} };
+  } = { meta: {}, name: '403', params: {}, query: {} };
   return {
     route,
     replace: vi.fn(),
@@ -69,7 +70,12 @@ const mountOptions = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.route = { name: '403', params: {}, query: { workspaceID: 'ws-9', redirect: '/ws-9/app' } };
+  mocks.route = {
+    meta: { spaceRedirect: 'app' },
+    name: '403',
+    params: {},
+    query: { workspaceID: 'ws-9', redirect: '/ws-9/app' },
+  };
 });
 
 describe('空间选择器：切换空间兜底', () => {
@@ -84,8 +90,9 @@ describe('空间选择器：切换空间兜底', () => {
     expect(mocks.replace).toHaveBeenCalledWith({ name: 'app', params: { space: 'ws-1' } });
   });
 
-  it('带 space 参数的路由切换空间时应保留当前页与 query', async () => {
+  it('环境详情切换空间时应跳到目标空间环境列表且不保留旧环境参数', async () => {
     mocks.route = {
+      meta: { spaceRedirect: 'env' },
       name: 'envDetailItem',
       params: { envId: 'env-1', menuName: 'basicInfo', space: 'ws-1' },
       query: { activeTab: 'overview' },
@@ -95,9 +102,24 @@ describe('空间选择器：切换空间兜底', () => {
 
     (state.handleChangeSpace as (name: string) => void)('ws-2');
 
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'env', params: { space: 'ws-2' } });
+  });
+
+  it('未声明落点的页面切换空间时保留当前页与 query', async () => {
+    mocks.route = {
+      meta: {},
+      name: 'component',
+      params: { menuName: 'list', space: 'ws-1' },
+      query: { activeTab: 'overview' },
+    };
+    const wrapper = mount(SpaceSelector, mountOptions);
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+
+    (state.handleChangeSpace as (name: string) => void)('ws-2');
+
     expect(mocks.replace).toHaveBeenCalledWith({
-      name: 'envDetailItem',
-      params: { envId: 'env-1', menuName: 'basicInfo', space: 'ws-2' },
+      name: 'component',
+      params: { space: 'ws-2' },
       query: { activeTab: 'overview' },
     });
   });

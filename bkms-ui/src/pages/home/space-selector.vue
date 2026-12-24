@@ -98,24 +98,24 @@
   // 过滤启用中的空间
   const enabledSpaces = computed(() => spaceStore.list.filter(item => item.state === spaceStore.spaceState.Ready));
 
-  // 切换空间
+  // 切换空间：落点由路由 meta.spaceRedirect 声明，不在本组件内维护页面清单
   function handleChangeSpace(name: string) {
-    // 更新当前空间缓存
     spaceStore.updateCurrentSpace(name);
-    // 403/404 等无 space 参数的路由无法通过替换 params 留在原页，回退到目标空间默认页
-    if (!route.params.space) {
-      router.replace({
-        name: 'app',
-        params: { space: name },
-      });
+    // 路由声明了落点：直接跳到目标空间对应页面，不保留旧资源参数
+    const target = route.meta?.spaceRedirect;
+    if (target) {
+      router.replace({ name: target, params: { space: name } });
       return;
     }
+    // 未声明落点且无 space 参数（如 403）：回退到目标空间应用列表
+    if (!route.params.space) {
+      router.replace({ name: 'app', params: { space: name } });
+      return;
+    }
+    // 未声明落点但有 space 参数：留在当前页，仅替换空间，不保留旧资源参数
     router.replace({
       name: route.name,
-      params: {
-        ...route.params,
-        space: name,
-      },
+      params: { space: name },
       query: route.query,
     });
   }

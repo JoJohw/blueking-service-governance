@@ -19,6 +19,7 @@
 import { setupLayouts } from 'virtual:generated-layouts';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { APP_FRAMEWORKS } from '~/common/app-types';
+import { SPACE_LANDING } from '~/common/route-names';
 import CustomRouterComponent from '~/components/custom-router-component.vue';
 import Forbidden from '~/pages/app/403.vue';
 import NotFound from '~/pages/app/404.vue';
@@ -68,12 +69,13 @@ const routes = setupLayouts([
       },
       {
         path: ':space/app/:envName?',
-        name: 'app',
+        name: SPACE_LANDING.app,
         props: route => ({ ...route.query, ...route.params }),
         component: Application,
         meta: {
           layout: 'empty',
           menuId: 'APP',
+          spaceRedirect: SPACE_LANDING.app,
         },
       },
       {
@@ -83,6 +85,7 @@ const routes = setupLayouts([
         meta: {
           layout: 'empty',
           menuId: 'APP',
+          spaceRedirect: SPACE_LANDING.app,
         },
         children: [
           {
@@ -91,6 +94,7 @@ const routes = setupLayouts([
             component: CustomRouterComponent,
             meta: {
               menuId: 'APP',
+              spaceRedirect: SPACE_LANDING.app,
             },
           },
         ],
@@ -160,12 +164,13 @@ const routes = setupLayouts([
       },
       {
         path: ':space/env',
-        name: 'env',
+        name: SPACE_LANDING.env,
         props: true,
         component: EnvManage,
         meta: {
           layout: 'content',
           menuId: 'ENV',
+          spaceRedirect: SPACE_LANDING.env,
         },
       },
       {
@@ -175,6 +180,7 @@ const routes = setupLayouts([
         component: clusterHealthDiagnosis,
         meta: {
           menuId: 'ENV',
+          spaceRedirect: SPACE_LANDING.env,
         },
       },
       {
@@ -184,6 +190,7 @@ const routes = setupLayouts([
         component: clusterPortPool,
         meta: {
           menuId: 'ENV',
+          spaceRedirect: SPACE_LANDING.env,
         },
       },
       {
@@ -198,6 +205,7 @@ const routes = setupLayouts([
         meta: {
           layout: 'empty',
           menuId: 'ENV',
+          spaceRedirect: SPACE_LANDING.env,
         },
         children: [
           {
@@ -207,6 +215,7 @@ const routes = setupLayouts([
             meta: {
               layout: 'empty',
               menuId: 'ENV',
+              spaceRedirect: SPACE_LANDING.env,
             },
           },
         ],
@@ -223,7 +232,7 @@ const routes = setupLayouts([
       },
       {
         path: ':space/basic',
-        name: 'basic',
+        name: SPACE_LANDING.basic,
         props: true,
         component: SpaceLayout,
         redirect: to => ({
@@ -233,6 +242,7 @@ const routes = setupLayouts([
         meta: {
           layout: 'empty',
           menuId: 'BASIC',
+          spaceRedirect: SPACE_LANDING.basic,
         },
         children: [
           {
@@ -243,6 +253,7 @@ const routes = setupLayouts([
               layout: 'content',
               contentPadding: true,
               menuId: 'BASIC',
+              spaceRedirect: SPACE_LANDING.basic,
             },
           },
         ],
@@ -316,6 +327,7 @@ const routes = setupLayouts([
     component: Forbidden,
     meta: {
       layout: 'empty',
+      spaceRedirect: SPACE_LANDING.app,
     },
   },
   // 设计工具：外层 iframe 隔离 mock，内层 palette（颜色/圆角/可视化/组件预览）跑主应用上下文。
