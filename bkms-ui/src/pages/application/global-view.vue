@@ -136,13 +136,15 @@
   import { Button, Checkbox, Popover, Select, Tag } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRouter } from 'vue-router';
-  import { ApiServerService } from '~/api/modules/bkmsserver';
+  import { EnvService } from '~/api/modules/v1';
   import { APP_DEPLOY_STATUS, HELM_DEPLOY_STATUS } from '~/common/enums/deploy';
+  import { ENV_LIST } from '~/common/permissions';
   import ColorIcon from '~/components/color-icon.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import TableException from '~/components/table-exception.vue';
   import { useDeployStatusMap } from '~/composables/use-deploy-status';
   import { useElementHeight } from '~/composables/use-element-height';
+  import { useLatestRequest } from '~/composables/use-latest-request';
   import useTableEmpty from '~/composables/use-table-empty';
   import { useAppDetail } from '~/stores/app-detail';
   import { useDeployEnvStore } from '~/stores/deploy-env';
@@ -259,6 +261,9 @@
 
   /** 所有环境列表 */
   const envList = ref<EnvOutput[]>([]);
+  /** 环境列表加载失败态：展示错误提示并支持重试，不回退到未过滤列表 */
+  const envListError = ref(false);
+  const envListRequestGuard = useLatestRequest();
 
   /** 镜像 Tag 筛选默认值：'__all__' 表示显示全部 */
   const IMAGE_TAG_ALL = '__all__';
@@ -336,10 +341,13 @@
     filterAppsByDeployStatus(imageTagFilteredApps.value, selectedDeployStatus.value),
   );
 
-  /** 最终展示的应用列表：可选仅展示存在部署环境数据的应用 */
-  const filteredApps = computed(() =>
-    onlyDeployedEnvs.value ? deployStatusFilteredApps.value.filter(hasDeployedEnvs) : deployStatusFilteredApps.value,
-  );
+  /** 最终展示的应用列表：环境列表加载失败时清空以展示错误态，其余情况按仅部署环境过滤 */
+  const filteredApps = computed(() => {
+    if (envListError.value) return [];
+    return onlyDeployedEnvs.value
+      ? deployStatusFilteredApps.value.filter(hasDeployedEnvs)
+      : deployStatusFilteredApps.value;
+  });
 
   /** 当前展示应用中存在部署记录的环境名称集合 */
   const deployedEnvNames = computed(
@@ -571,19 +579,35 @@
       : defaultStyle;
   }
 
-  /** 加载环境列表数据 */
+  /** 加载环境列表数据：按查看权限过滤，失败时保留错误态供重试 */
   async function handleLoadMatrix() {
-    if (!workspaceID.value) return;
-    isLoading.value = true;
-    try {
-      const envs = await ApiServerService.ListEnvs({ workspaceID: workspaceID.value }, { validateCode: false });
-      envList.value = envs || [];
-      clearErrorType();
-    } catch {
+    const targetWorkspaceID = workspaceID.value;
+    if (!targetWorkspaceID) {
+      envListRequestGuard.invalidate();
       envList.value = [];
+      envListError.value = false;
+      clearErrorType();
+      isLoading.value = false;
+      return;
+    }
+    const request = envListRequestGuard.next();
+    isLoading.value = true;
+    envListError.value = false;
+    clearErrorType();
+    try {
+      const envs = await EnvService.listEnvs(
+        { perm: ENV_LIST.PERM_VIEW, workspaceID: targetWorkspaceID },
+        { validateCode: false },
+      );
+      if (!envListRequestGuard.isCurrent(request)) return;
+      envList.value = envs || [];
+    } catch {
+      if (!envListRequestGuard.isCurrent(request)) return;
+      envList.value = [];
+      envListError.value = true;
       setTypeToError();
     } finally {
-      isLoading.value = false;
+      if (envListRequestGuard.isCurrent(request)) isLoading.value = false;
     }
   }
 
