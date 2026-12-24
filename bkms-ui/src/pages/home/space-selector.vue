@@ -102,11 +102,21 @@
   function handleChangeSpace(name: string) {
     // 更新当前空间缓存
     spaceStore.updateCurrentSpace(name);
+    // 403/404 等无 space 参数的路由无法通过替换 params 留在原页，回退到目标空间默认页
+    if (!route.params.space) {
+      router.replace({
+        name: 'app',
+        params: { space: name },
+      });
+      return;
+    }
     router.replace({
       name: route.name,
       params: {
+        ...route.params,
         space: name,
       },
+      query: route.query,
     });
   }
 
