@@ -83,9 +83,10 @@
               ]"
             ></i>
           </Button>
-          <Button
+          <PermissionButton
             v-if="canAddDeploy"
             class="bkms-bg-card"
+            :permission="deployButtonPermission"
             @click="emit('create-feature-env')"
           >
             <Plus
@@ -93,7 +94,7 @@
               :width="24"
             />
             {{ $t('新建环境') }}
-          </Button>
+          </PermissionButton>
           <PermissionButton
             v-if="canAddDeploy"
             :permission="deployButtonPermission"

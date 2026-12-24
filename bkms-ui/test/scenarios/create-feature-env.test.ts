@@ -33,28 +33,34 @@ import { render, screen, waitFor } from '@testing-library/vue';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateFeatureEnv from '~/pages/application/detail/deploy/create-feature-env.vue';
+import FeatureEnv from '~/pages/application/detail/deploy/feature-env.vue';
 
-import { i18nGlobalMocks } from '../helpers/mock-i18n';
+import { i18nGlobalMocks, I18nTStub } from '../helpers/mock-i18n';
 import { MockedApiError } from '../helpers/mocked-api-error';
 
 import type { AppDetailOutputObj } from '~/@types/v1/app';
 import type { EnvOutput } from '~/@types/v1/env';
 
 /* eslint-disable vue/one-component-per-file -- 场景测试需多个 defineComponent 桩组件分别 stub 重型子件 */
-const mocks = vi.hoisted(() => ({
-  listAppEnvs: vi.fn(),
-  createFeatureEnv: vi.fn(),
-  getApp: vi.fn(),
-  fetchAppDetail: vi.fn(),
-  infoBox: vi.fn(),
-  created: vi.fn(),
-  deploy: vi.fn(),
-  resolve: vi.fn(),
-  appContext: { appID: 'app-id-1', app: 'app-a', appDetail: null as AppDetailOutputObj | null },
-  currentEnv: { name: 'prod' },
-  sourceEnvs: [] as EnvOutput[],
-  sourceListWait: undefined as Promise<void> | undefined,
-}));
+const mocks = vi.hoisted(() => {
+  const route: { query: Record<string, unknown> } = { query: {} };
+  return {
+    listAppEnvs: vi.fn(),
+    createFeatureEnv: vi.fn(),
+    getApp: vi.fn(),
+    fetchAppDetail: vi.fn(),
+    infoBox: vi.fn(),
+    created: vi.fn(),
+    deploy: vi.fn(),
+    resolve: vi.fn(),
+    appContext: { appID: 'app-id-1', app: 'app-a', appDetail: null as AppDetailOutputObj | null },
+    currentEnv: { name: 'prod' },
+    sourceEnvs: [] as EnvOutput[],
+    sourceListWait: undefined as Promise<void> | undefined,
+    createPermission: { allowed: true, loading: false, message: '' },
+    route,
+  };
+});
 
 vi.mock('vue-i18n', async () => {
   const { ref } = await import('vue');
@@ -69,6 +75,7 @@ vi.mock('vue-router', async () => {
       query: { activeTab: 'overview', view: 'feature-envs', envVars: 'old-env', envName: 'prod' },
     },
   });
+  mocks.route = routerMock.useRoute();
   return {
     ...routerMock,
     useRouter: () => ({ ...routerMock.useRouter(), resolve: mocks.resolve }),
@@ -81,7 +88,21 @@ vi.mock('bkui-vue', async importOriginal => ({
 vi.mock('~/api/modules/v1', () => ({
   AppService: { getApp: mocks.getApp },
   EnvService: { listAppEnvs: mocks.listAppEnvs, createFeatureEnv: mocks.createFeatureEnv },
+  InstanceService: {},
 }));
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({
+    getAppPermission: () => ({ allowed: true, loading: false, message: '' }),
+    getDeployPermission: () => mocks.createPermission,
+    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+  }),
+}));
+vi.mock('~/composables/use-deploy-status', () => ({
+  useDeployStatusMap: () => ({ getDeployStatusInfo: () => ({ icon: '', text: '' }) }),
+}));
+vi.mock('~/composables/use-time', () => ({ default: () => ({ formatDateString: (value: string) => value }) }));
+vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
+vi.mock('~/pages/env/setting.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('~/stores/app-detail', async () => {
   const { reactive } = await import('vue');
   mocks.appContext = reactive(mocks.appContext);
@@ -92,7 +113,7 @@ vi.mock('~/components/env-select-panel/env-select-panel.vue', async () => {
   const { defineComponent, onMounted } = await import('vue');
   return {
     default: defineComponent({
-      props: { modelValue: { type: String, default: '' } },
+      props: { modelValue: { type: String, default: '' }, perm: { type: String, default: '' } },
       emits: ['update:modelValue', 'update:item', 'update:envList'],
       setup(_, { emit }) {
         onMounted(async () => {
@@ -110,7 +131,7 @@ vi.mock('~/components/env-select-panel/env-select-panel.vue', async () => {
           },
         };
       },
-      template: `<select aria-label="来源环境" :value="modelValue" @change="selectEnv($event.target.value)">
+      template: `<select aria-label="来源环境" :data-perm="perm" :value="modelValue" @change="selectEnv($event.target.value)">
         <option v-for="env in envs" :key="env.id" :value="env.name">{{ env.displayName }}</option>
       </select>`,
     }),
@@ -188,6 +209,8 @@ const SidesliderStub = defineComponent({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.createPermission = { allowed: true, loading: false, message: '' };
+  mocks.route.query = { activeTab: 'overview', view: 'feature-envs', envVars: 'old-env', envName: 'prod' };
   mocks.appContext.appID = 'app-id-1';
   mocks.appContext.app = 'app-a';
   mocks.appContext.appDetail = { id: 'app-id-1', visibleEnvNames: ['prod'] };
@@ -260,6 +283,49 @@ async function openCreateForm({ waitForSource = true } = {}) {
 }
 
 describe('特性环境：创建时选择命名空间', () => {
+  it('来源环境选择器应沿用来源环境的部署权限', async () => {
+    await openCreateForm();
+
+    expect(screen.getByRole('combobox', { name: '来源环境' })).toHaveAttribute('data-perm', 'deploy');
+  });
+
+  it('无部署权限时特性环境新建按钮置灰且不触发创建', async () => {
+    mocks.createPermission = {
+      allowed: false,
+      loading: false,
+      message: '你暂无将该应用部署到任何环境的权限，请联系空间管理员申请。',
+    };
+    delete mocks.route.query.envVars;
+    const { emitted } = render(FeatureEnv, {
+      props: { list: [] },
+      global: {
+        mocks: i18nGlobalMocks,
+        components: { 'i18n-t': I18nTStub },
+        directives: { bkloading: {}, 'bk-tooltips': {} },
+      },
+    });
+
+    const button = screen.getByRole('button', { name: '新建' });
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
+    expect(emitted().create).toBeUndefined();
+  });
+
+  it('有部署权限时特性环境新建按钮可用并触发创建', async () => {
+    delete mocks.route.query.envVars;
+    const { emitted } = render(FeatureEnv, {
+      props: { list: [] },
+      global: {
+        mocks: i18nGlobalMocks,
+        components: { 'i18n-t': I18nTStub },
+        directives: { bkloading: {}, 'bk-tooltips': {} },
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: '新建' }));
+    expect(emitted().create).toHaveLength(1);
+  });
+
   it('当用户使用默认设置创建时，应显式提交独立命名空间并展示实际命名空间', async () => {
     await openCreateForm();
     expect(screen.getByRole('button', { name: '高级设置' })).toHaveAttribute('aria-expanded', 'false');

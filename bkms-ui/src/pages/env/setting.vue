@@ -162,6 +162,7 @@
 
   import type { DownloadSingleEnvVarTemplateRequest, ExportEnvScopedEnvVarsRequest } from '~/@types/v1/envvars';
   import type { PermissionButtonState } from '~/components/permission-button.vue';
+  import type { PermissionResult } from '~/composables/use-space-role-permission';
 
   interface EnvVarTarget {
     displayName: string;
@@ -173,9 +174,10 @@
 
   const props = withDefaults(
     defineProps<{
+      // 内嵌使用时传入完整目标环境，避免环境信息来自多个不一致的 props。
+      editPermission?: PermissionResult;
       // 是否隐藏公共环境变量
       hidePublicEnvVars?: boolean;
-      // 内嵌使用时传入完整目标环境，避免环境信息来自多个不一致的 props。
       target?: EnvVarTarget;
     }>(),
     { hidePublicEnvVars: false },
@@ -211,9 +213,11 @@
   const { exportFile, isExporting } = useFileExport();
   const envTypeConfig = computed(() => envTypeMap[currentTarget.value.type]);
   const { getEnvPermission } = useSpaceRolePermission();
-  /** 内嵌场景（如特性环境页传入 target）保持原有交互，仅标准环境详情按 env.edit 控制 */
-  const envEditPermission = computed(() => {
-    if (props.target) return { allowed: true, loading: false, message: '' };
+  /** 特性环境由调用方传入「编辑应用」权限，标准环境使用当前环境的「编辑环境」 */
+  const envEditPermission = computed<PermissionResult>(() => {
+    if (props.target) {
+      return props.editPermission ?? { allowed: false, loading: false, message: '' };
+    }
     return getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetailStore.currentEnv);
   });
   const envEditButtonPermission = computed<PermissionButtonState>(() => ({

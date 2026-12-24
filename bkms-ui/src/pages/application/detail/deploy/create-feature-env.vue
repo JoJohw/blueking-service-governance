@@ -165,7 +165,7 @@
             class="w-full"
             :columns="2"
             :kinds="['standard']"
-            :perm="ENV_LIST.PERM_VIEW"
+            :perm="ENV_LIST.PERM_DEPLOY"
             :show-env-prefix="false"
             :show-only-deployed-filter="false"
             :sync-env-store="false"

@@ -19,7 +19,7 @@
  * 场景级测试：环境详情「环境配置」页的环境变量操作权限控制。
  *
  * 覆盖：标准环境无 env.edit 时操作按钮禁用并展示提示 / 有 env.edit 时可用 /
- * 特性环境内嵌场景（传入 target）保持原有交互不受 env.edit 限制 → V = 3。
+ * 特性环境按传入的「编辑应用」权限控制，不受 env.edit 影响 → V = 4。
  */
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,23 +145,47 @@ describe('环境配置：环境变量权限控制', () => {
     expect((buttonByText(wrapper, '删除')?.element as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('特性环境内嵌场景传入 target 时不按 env.edit 限制变量操作', async () => {
-    mocks.envPermission = {
-      allowed: false,
-      loading: false,
-      message: '暂无 特性环境 环境的编辑权限，请联系空间管理员申请。',
-    };
+  const featureTarget = {
+    displayName: '特性环境',
+    id: 'env-feature',
+    name: 'feature-1',
+    type: 'production',
+    workspaceId: 'ws-1',
+  };
+
+  it('特性环境无「编辑应用」权限时，变量操作按钮应禁用并展示应用权限提示', async () => {
     const wrapper = mount(Setting, {
       ...baseProps,
       props: {
-        hidePublicEnvVars: true,
-        target: {
-          displayName: '特性环境',
-          id: 'env-feature',
-          name: 'feature-1',
-          type: 'production',
-          workspaceId: 'ws-1',
+        editPermission: {
+          allowed: false,
+          loading: false,
+          message: '你暂无编辑应用的权限，请联系空间管理员申请。',
         },
+        hidePublicEnvVars: true,
+        target: featureTarget,
+      },
+    });
+    await flushPromises();
+
+    const addButton = buttonByText(wrapper, '自定义变量');
+    const importButton = buttonByText(wrapper, '导入');
+    const exportButton = buttonByText(wrapper, '导出');
+    expect((addButton?.element as HTMLButtonElement).disabled).toBe(true);
+    expect((importButton?.element as HTMLButtonElement).disabled).toBe(true);
+    expect((exportButton?.element as HTMLButtonElement).disabled).toBe(true);
+    expect(addButton?.attributes('data-tooltip')).toBe('你暂无编辑应用的权限，请联系空间管理员申请。');
+    expect((buttonByText(wrapper, '编辑')?.element as HTMLButtonElement).disabled).toBe(true);
+    expect((buttonByText(wrapper, '删除')?.element as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('特性环境有「编辑应用」权限时，变量操作按钮可用', async () => {
+    const wrapper = mount(Setting, {
+      ...baseProps,
+      props: {
+        editPermission: { allowed: true, loading: false, message: '' },
+        hidePublicEnvVars: true,
+        target: featureTarget,
       },
     });
     await flushPromises();

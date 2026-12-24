@@ -39,6 +39,7 @@
         <Setting
           v-else-if="envVarsTargetRow && spaceStore.currentSpace"
           :key="envVarsTargetRow.id"
+          :edit-permission="editAppPermission"
           hide-public-env-vars
           :target="{
             id: envVarsTargetRow.id,
@@ -70,7 +71,8 @@
         </Alert>
 
         <div class="flex items-center gap-[12px]">
-          <Button
+          <PermissionButton
+            :permission="createPermission"
             theme="primary"
             @click="emit('create')"
           >
@@ -79,7 +81,7 @@
               :width="24"
             />
             {{ $t('新建') }}
-          </Button>
+          </PermissionButton>
           <Input
             v-model.trim="searchKeyword"
             class="ml-auto w-[320px]"
@@ -507,7 +509,14 @@
   const spaceStore = useSpaceStore();
   const { getDeployStatusInfo } = useDeployStatusMap();
   const { formatDateString } = useTime();
-  const { deployLoading, getEnvPermission } = useSpaceRolePermission();
+  const { deployLoading, getAppPermission, getDeployPermission, getEnvPermission } = useSpaceRolePermission();
+  /** 特性环境变量的编辑权限取当前应用的「编辑应用」 */
+  const editAppPermission = computed(() => getAppPermission(PERMISSION_KEY.APP_EDIT));
+  /** 新建特性环境沿用来源环境的部署权限，入口按应用下可部署环境判断 */
+  const createPermission = computed<PermissionButtonState>(() => {
+    const permission = getDeployPermission();
+    return { disabled: !permission.allowed, loading: permission.loading, tooltip: permission.message };
+  });
 
   // URL query 参数名：携带该参数时进入对应环境的环境变量配置视图。
   const ENV_VARS_QUERY = 'envVars';
