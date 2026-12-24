@@ -135,11 +135,10 @@
 
             <!-- 右侧：操作按钮 -->
             <div class="flex items-center gap-[8px] flex-shrink-0 ml-[16px]">
-              <!-- Agones 应用 & bcs-ingress-controller组件，支持端口池 -->
+              <!-- Agones 应用 & bcs-ingress-controller组件，支持端口池；只读成员也可进入查看 -->
               <PermissionButton
                 v-if="group.appType === 'agones' && item.addon.name === 'bcs-ingress-controller'"
                 outline
-                :permission="editPermission"
                 size="small"
                 theme="primary"
                 @click="handleGoPortPool"
@@ -547,7 +546,6 @@
 
   // 跳转到端口池配置页面
   function handleGoPortPool() {
-    if (props.editPermission?.disabled) return;
     router.push({
       name: 'clusterPortPool',
       params: { envId: props.envId },
