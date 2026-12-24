@@ -442,12 +442,13 @@
         </BkmsContent>
 
         <div class="flex items-center gap-[12px] mt-[8px]">
-          <Button
+          <PermissionButton
+            :permission="deleteButtonPermission"
             theme="danger"
-            @click="showDeleteDialog = true"
+            @click="handleOpenDeleteDialog"
           >
             {{ $t('删除应用') }}
-          </Button>
+          </PermissionButton>
           <div class="flex items-center gap-[4px] text-[12px]">
             <ExclamationCircleShape class="text-[14px] text-bkms-warning-2" />
             <span class="bkms-text-body">
@@ -478,6 +479,7 @@
   import { get, isEmpty } from 'lodash-es';
   import { useI18n } from 'vue-i18n';
   import { AppDetailOutputObj } from '~/@types/v1/app';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import { copyText } from '~/common/util';
   import Layout from '~/components/skeleton/skeleton-layout';
   import ToggleCard from '~/components/toggle-card.vue';
@@ -485,6 +487,7 @@
   import { isPlatformBuilderImageRequired } from '~/composables/use-app-runtime';
   import { resolveGitRepositoryProvider, useSavedGitRepository } from '~/composables/use-git-repository-credentials';
   import { formatArtifactDirDisplay } from '~/composables/use-platform-build';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { getTagConfigDisplayText } from '~/composables/use-tag-config';
   import DeleteAppDialog from '~/pages/application/components/delete-app-dialog.vue';
   import TypeIcon from '~/pages/application/components/type-icon.vue';
@@ -495,9 +498,22 @@
   import { createBuilderData, getBuilderType } from './build-config';
   import EditBuilderConfig from './edit-builder-config.vue';
 
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
+
   const { t } = useI18n();
   const appDetailStore = useAppDetail();
   const sourceProviders = useSourceProvidersStore();
+  const { getAppPermission } = useSpaceRolePermission();
+  const deletePermission = computed(() => getAppPermission(PERMISSION_KEY.APP_DELETE, '删除该应用'));
+  const deleteButtonPermission = computed<PermissionButtonState>(() => ({
+    disabled: !deletePermission.value.allowed,
+    loading: deletePermission.value.loading,
+    tooltip: deletePermission.value.message,
+  }));
+  function handleOpenDeleteDialog() {
+    if (!deletePermission.value.allowed) return;
+    showDeleteDialog.value = true;
+  }
 
   // 应用类型（根据实际应用类型动态确定）
   const appType = computed(() => appDetailStore.appType);

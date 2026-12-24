@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { defineStore } from 'pinia';
 import { EnvService } from '~/api/modules/v1/env';
@@ -51,10 +51,10 @@ function toEnvNameSet(envs: EnvOutput[]) {
 export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
   const appID = ref('');
   const envList = ref<EnvOutput[]>([]);
-  const envListLoaded = ref(false);
   const deployableEnvNames = ref<Set<string>>(new Set());
   const hasDeployResult = ref(false);
 
+  const envLoadStatus = useLoadStatus();
   const deployLoadStatus = useLoadStatus();
   /** 两份数据独立维护请求序号：envList 可能命中缓存，deploy 每次重拉，互不影响过期判断 */
   const envRequestGuard = useLatestRequest();
@@ -63,6 +63,9 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
   let pendingEnv: null | PendingRequest = null;
   let pendingDeploy: null | PendingRequest = null;
 
+  const envListLoading = envLoadStatus.isLoading;
+  const envListError = envLoadStatus.isError;
+  const envListLoaded = computed(() => envLoadStatus.status.value === 'loaded');
   const deployableEnvsLoaded = deployLoadStatus.isLoaded;
   const deployableEnvsError = deployLoadStatus.isError;
   const deployableEnvsLoading = deployLoadStatus.isLoading;
@@ -70,7 +73,6 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
   function resetState(targetAppID: string) {
     appID.value = targetAppID;
     envList.value = [];
-    envListLoaded.value = false;
     deployableEnvNames.value = new Set();
     hasDeployResult.value = false;
   }
@@ -82,6 +84,7 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
     pendingEnv = null;
     pendingDeploy = null;
     resetState('');
+    envLoadStatus.reset();
     deployLoadStatus.reset();
   }
 
@@ -93,20 +96,22 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
     pendingEnv = null;
     pendingDeploy = null;
     resetState(targetAppID);
+    envLoadStatus.reset();
     deployLoadStatus.reset();
   }
 
-  /** 实际请求环境列表：失败不标记已加载，便于下次加载重试；过期响应直接丢弃 */
+  /** 实际请求环境列表：失败标记 error，不把失败当作空环境列表缓存 */
   async function requestEnvList(targetAppID: string, seq: number) {
+    envLoadStatus.start();
     try {
       const list = await EnvService.listAppEnvs({ appID: targetAppID });
       if (!envRequestGuard.isCurrent(seq)) return;
       envList.value = list;
-      envListLoaded.value = true;
+      envLoadStatus.succeed();
     } catch {
       if (!envRequestGuard.isCurrent(seq)) return;
       envList.value = [];
-      envListLoaded.value = false;
+      envLoadStatus.fail();
     } finally {
       if (envRequestGuard.isCurrent(seq)) pendingEnv = null;
     }
@@ -160,13 +165,13 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
     return promise;
   }
 
-  /** 重新拉取当前应用的环境列表，覆盖按应用缓存；用于特性环境新建/删除后刷新来源解析。 */
+  /** 重新拉取当前应用的环境列表，覆盖按应用缓存；用于特性环境新建/删除及失败重试。 */
   async function refreshEnvList() {
     const targetAppID = appID.value;
     if (!targetAppID) return;
     envRequestGuard.invalidate();
     pendingEnv = null;
-    envListLoaded.value = false;
+    envLoadStatus.reset();
     await loadEnvList(targetAppID);
   }
 
@@ -190,6 +195,9 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
     deployableEnvsLoaded,
     deployableEnvsLoading,
     envList,
+    envListError,
+    envListLoaded,
+    envListLoading,
     hasDeployResult,
     loadAppEnvPermission,
     refreshEnvList,

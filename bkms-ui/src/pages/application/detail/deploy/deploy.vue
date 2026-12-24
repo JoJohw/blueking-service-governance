@@ -123,6 +123,13 @@
           v-if="isDeployStatusVisible && !isMultiEnvMode"
           #right
         >
+          <Button
+            v-if="permissionLoadError"
+            class="mr-[8px] bkms-bg-card"
+            @click="retryAppEnvPermission"
+          >
+            {{ $t('重试') }}
+          </Button>
           <PermissionButton
             :bk-tooltips="{ content: fullUpdateDisabledReason, disabled: !fullUpdateDisabledReason }"
             :disabled="!!fullUpdateDisabledReason"
@@ -210,10 +217,9 @@
         <DeployOverview
           v-if="activeTab === 'overview'"
           ref="deployOverviewRef"
-          :env-list="envList"
           @create-feature-env="handleShowCreateFeatureEnv"
           @deploy="handleOverviewDeploy"
-          @refresh-env-list="refreshEnvSelectPanel"
+          @refresh-env-list="handleRefreshEnvList"
           @update:deploy-targets="handleOverviewDeployTargetsUpdate"
           @view-instances="handleViewEnvInstances"
         />
@@ -373,6 +379,15 @@
                 >
                   {{ $t('立即部署') }}
                 </PermissionButton>
+                <Button
+                  v-if="permissionLoadError"
+                  class="mt-[8px] ml-[8px]"
+                  text
+                  theme="primary"
+                  @click="retryAppEnvPermission"
+                >
+                  {{ $t('重试') }}
+                </Button>
               </BkmsException>
             </Skeleton>
           </div>
@@ -516,7 +531,7 @@
   const currentEnvDeployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
   const isFederationEnv = useIsFederationEnv(() => trpcDeployStore.curEnvItem);
   const { getAppDeployStatusInfo } = useDeployStatusMap();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const { getEnvPermission, retryAppEnvPermission } = useSpaceRolePermission();
   const { t, locale } = useI18n();
   const isEnglish = computed(() => locale.value.startsWith('en'));
   // 状态徽标按中文四字留宽，英文整词会和右侧状态图标挤在一起。
@@ -771,6 +786,9 @@
     ...curEnvButtonPermission.value,
     ignorePermission: !curEnv.value || !trpcDeployStore.curEnvItem?.name,
   }));
+  const permissionLoadError = computed(
+    () => appEnvPermissionStore.envListError || appEnvPermissionStore.deployableEnvsError,
+  );
 
   const isEnvSelectInline = ref(false);
 
@@ -1378,6 +1396,12 @@
     }
 
     refreshFeatureEnvData();
+  }
+
+  /** 总览刷新同时重试应用环境/可部署环境权限数据 */
+  async function handleRefreshEnvList() {
+    await refreshEnvSelectPanel();
+    retryAppEnvPermission();
   }
 
   function handleShowCreateFeatureEnv() {

@@ -2441,7 +2441,7 @@ describe('发布入口：部署与观测权限', () => {
 
     expect(api.getPermission(PERMISSION_KEY.ENV_DEPLOY, prod).allowed).toBe(false);
     expect(api.getPermission(PERMISSION_KEY.ENV_DEPLOY, prod).message).toBe(
-      '暂无 prod 环境的部署权限，请联系空间管理员申请。',
+      '你暂无将该应用部署到「prod」的权限，请联系空间管理员申请。',
     );
   });
 
@@ -2781,7 +2781,7 @@ describe('发布入口：部署与观测权限', () => {
     expect(api.getPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, { name: 'test', type: 'test' })).toEqual({
       allowed: false,
       loading: false,
-      message: '权限加载失败，请重试',
+      message: '权限加载失败，请重试。',
     });
   });
 
@@ -2800,7 +2800,7 @@ describe('发布入口：部署与观测权限', () => {
     expect(api.getPermission(PERMISSION_KEY.ENV_DEPLOY, { name: 'prod', type: 'production' })).toEqual({
       allowed: false,
       loading: false,
-      message: '权限加载失败，请重试',
+      message: '可部署环境加载失败，请重试。',
     });
   });
 
@@ -2872,6 +2872,157 @@ describe('发布入口：部署与观测权限', () => {
     await flushPromises();
 
     expect(textOf(wrapper)).not.toContain('你没有查看观测数据的权限');
+  });
+
+  it('新建环境按环境范围给出标准环境与具体环境分类提示', async () => {
+    setRoles([
+      role({
+        envScope: { envs: [], envTypes: ['development', 'test'], mode: 'types' },
+        roleCode: 'env-creator',
+        members: ['alice'],
+        permissions: ['env.create'],
+      }),
+    ]);
+    const wrapper = mountPermissionHarness('app-create-tip');
+    await flushPromises();
+    const api = wrapper.vm as unknown as {
+      getCreateEnvPermission: (envType?: string) => { allowed: boolean; loading: boolean; message: string };
+    };
+
+    expect(api.getCreateEnvPermission()).toEqual({ allowed: true, loading: false, message: '' });
+    expect(api.getCreateEnvPermission('test')).toEqual({ allowed: true, loading: false, message: '' });
+    expect(api.getCreateEnvPermission('production')).toEqual({
+      allowed: false,
+      loading: false,
+      message: '你暂无创建「生产」环境的权限，请联系空间管理员申请。',
+    });
+  });
+
+  it('无 env.create 权限时提示暂无创建标准环境权限', async () => {
+    setRoles([role({ roleCode: 'viewer', members: ['alice'], permissions: ['env.view'] })]);
+    const wrapper = mountPermissionHarness('app-create-denied');
+    await flushPromises();
+    const api = wrapper.vm as unknown as {
+      getCreateEnvPermission: (envType?: string) => { allowed: boolean; loading: boolean; message: string };
+    };
+
+    expect(api.getCreateEnvPermission()).toEqual({
+      allowed: false,
+      loading: false,
+      message: '你暂无创建标准环境的权限，请联系空间管理员申请。',
+    });
+  });
+
+  it('应用编辑删除权限只按应用范围判断并返回对应提示', async () => {
+    setRoles([
+      role({
+        appScope: { apps: [{ id: 'app-in-scope' }], mode: 'apps' },
+        envScope: { envs: [], envTypes: [], mode: 'envs' },
+        roleCode: 'app-editor',
+        members: ['alice'],
+        permissions: ['app.delete', 'app.edit'],
+      }),
+    ]);
+    const inScope = mountPermissionHarness('app-in-scope');
+    await flushPromises();
+    const inScopeApi = inScope.vm as unknown as {
+      getAppPermission: (permission: string, tip?: string) => { allowed: boolean; message: string };
+    };
+    expect(inScopeApi.getAppPermission(PERMISSION_KEY.APP_DELETE)).toEqual({
+      allowed: true,
+      loading: false,
+      message: '',
+    });
+    expect(inScopeApi.getAppPermission(PERMISSION_KEY.APP_EDIT)).toEqual({
+      allowed: true,
+      loading: false,
+      message: '',
+    });
+
+    const outOfScope = mountPermissionHarness('app-out-of-scope');
+    await flushPromises();
+    const outOfScopeApi = outOfScope.vm as unknown as {
+      getAppPermission: (permission: string, tip?: string) => { allowed: boolean; loading: boolean; message: string };
+    };
+    expect(outOfScopeApi.getAppPermission(PERMISSION_KEY.APP_DELETE, '删除该应用')).toEqual({
+      allowed: false,
+      loading: false,
+      message: '你暂无删除该应用的权限，请联系空间管理员申请。',
+    });
+    expect(outOfScopeApi.getAppPermission(PERMISSION_KEY.APP_EDIT, '编辑该应用配置')).toEqual({
+      allowed: false,
+      loading: false,
+      message: '你暂无编辑该应用配置的权限，请联系空间管理员申请。',
+    });
+  });
+
+  it('总览部署权限应区分无可用环境、无部署权限与可部署', async () => {
+    const mountWithEnvResponses = async (
+      appID: string,
+      available: Array<Record<string, unknown>>,
+      deployable: Array<Record<string, unknown>>,
+    ) => {
+      mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) =>
+        Promise.resolve(params?.perm === 'deploy' ? deployable : available),
+      );
+      const wrapper = mountPermissionHarness(appID);
+      await flushPromises();
+      return wrapper.vm as unknown as {
+        getDeployPermission: () => { allowed: boolean; loading: boolean; message: string };
+      };
+    };
+
+    const noEnv = await mountWithEnvResponses('app-no-env', [], []);
+    expect(noEnv.getDeployPermission()).toEqual({
+      allowed: false,
+      loading: false,
+      message: '当前应用暂无可用环境，请先创建环境或联系空间管理员创建。',
+    });
+
+    const env = { id: 'env-prod', name: 'prod', type: 'production' };
+    const noDeploy = await mountWithEnvResponses('app-no-deploy', [env], []);
+    expect(noDeploy.getDeployPermission()).toEqual({
+      allowed: false,
+      loading: false,
+      message: '你暂无将该应用部署到任何环境的权限，请联系空间管理员申请。',
+    });
+
+    const allowed = await mountWithEnvResponses('app-can-deploy', [env], [env]);
+    expect(allowed.getDeployPermission()).toEqual({ allowed: true, loading: false, message: '' });
+  });
+
+  it('应用环境或可部署环境接口失败时返回对应的加载失败提示', async () => {
+    mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) =>
+      params?.perm === 'deploy'
+        ? Promise.resolve([{ id: 'env-prod', name: 'prod', type: 'production' }])
+        : Promise.reject(new Error('env list failed')),
+    );
+    const envFailed = mountPermissionHarness('app-env-list-error');
+    await flushPromises();
+    const envFailedApi = envFailed.vm as unknown as {
+      getPermission: (permission: string, env: unknown) => { allowed: boolean; message: string };
+    };
+    expect(envFailedApi.getPermission(PERMISSION_KEY.ENV_DEPLOY, { name: 'prod', type: 'production' })).toEqual({
+      allowed: false,
+      loading: false,
+      message: '应用环境加载失败，请重试。',
+    });
+
+    mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) =>
+      params?.perm === 'deploy'
+        ? Promise.reject(new Error('deployable env failed'))
+        : Promise.resolve([{ id: 'env-prod', name: 'prod', type: 'production' }]),
+    );
+    const deployFailed = mountPermissionHarness('app-deploy-list-error');
+    await flushPromises();
+    const deployFailedApi = deployFailed.vm as unknown as {
+      getDeployPermission: () => { allowed: boolean; loading: boolean; message: string };
+    };
+    expect(deployFailedApi.getDeployPermission()).toEqual({
+      allowed: false,
+      loading: false,
+      message: '可部署环境加载失败，请重试。',
+    });
   });
 });
 
@@ -2983,7 +3134,7 @@ describe('环境列表：可部署的人', () => {
 
     const createButton = buttonsWithText(wrapper, '新建环境')[0] as HTMLButtonElement;
     expect(createButton.disabled).toBe(true);
-    expect(createButton.getAttribute('data-tooltip')).toBe('暂无创建环境的权限，请联系空间管理员申请。');
+    expect(createButton.getAttribute('data-tooltip')).toBe('你暂无创建标准环境的权限，请联系空间管理员申请。');
   });
 
   it('按环境类型授予 env.create 时新建环境按钮可用', async () => {

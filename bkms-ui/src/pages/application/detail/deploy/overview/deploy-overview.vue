@@ -94,13 +94,14 @@
             />
             {{ $t('新建环境') }}
           </Button>
-          <Button
+          <PermissionButton
             v-if="canAddDeploy"
+            :permission="deployButtonPermission"
             theme="primary"
-            @click="emit('deploy', deployTargets)"
+            @click="handleOverviewDeploy"
           >
             {{ $t('部署') }}
-          </Button>
+          </PermissionButton>
         </div>
       </div>
 
@@ -370,7 +371,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, ref, toRef, watch } from 'vue';
+  import { computed, ref, watch } from 'vue';
 
   import { Table, TableColumn } from '@blueking/table';
   import { Button, Popover, Radio, SearchSelect, Tag } from 'bkui-vue';
@@ -385,6 +386,7 @@
   import { useElementHeight } from '~/composables/use-element-height';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useTableSettings } from '~/composables/use-table-settings';
   import { formatRelativeTimeWithTooltip } from '~/composables/use-time';
   import AutoScaleTag from '~/pages/application/detail/components/auto-scale-tag.vue';
@@ -395,9 +397,8 @@
   import { useDeployOverviewPolling } from './use-deploy-overview-polling';
 
   import type { AppDeployedEnvOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
-  const props = defineProps<{ envList: EnvOutput[] }>();
   const emit = defineEmits<{
     'create-feature-env': [];
     deploy: [targets: DeployOverviewDeployTarget[]];
@@ -407,10 +408,23 @@
   }>();
 
   const appDetailStore = useAppDetail();
+  const { getDeployPermission } = useSpaceRolePermission();
   const { createPlaceholder } = useSearchPlaceholder();
   const tableRef = ref();
   const tableContentRef = ref<HTMLElement | null>(null);
   const canAddDeploy = computed(() => isAppModelAppType(appDetailStore.appType));
+  const overviewDeployPermission = computed(() => getDeployPermission());
+  const deployButtonPermission = computed<PermissionButtonState>(() => ({
+    disabled: !overviewDeployPermission.value.allowed,
+    loading: overviewDeployPermission.value.loading,
+    tooltip: overviewDeployPermission.value.message,
+  }));
+
+  /** 未完成权限判定前不打开部署侧栏 */
+  function handleOverviewDeploy() {
+    if (!overviewDeployPermission.value.allowed) return;
+    emit('deploy', deployTargets.value);
+  }
 
   // 接口适配和表格状态集中在 composable，当前组件只维护 DOM 引用与页面事件。
   const {
@@ -439,7 +453,7 @@
     sortConfig,
     stats,
     visibleRows,
-  } = useDeployOverview(toRef(props, 'envList'));
+  } = useDeployOverview();
 
   // 列设置：镜像 Tag、集群信息等新列默认不勾选，用户可在表格右上角列设置中开启。
   // 列勾选与行高（size）偏好均持久化，刷新后恢复。

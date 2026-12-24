@@ -47,9 +47,15 @@ const mocks = vi.hoisted(() => ({
   getLifecycleOverride: vi.fn(),
   setLifecycleEnv: vi.fn(),
   message: vi.fn(),
+  appPermission: { allowed: true, loading: false, message: '' },
 }));
 
 vi.mock('vue-i18n', async () => (await import('../helpers/mock-i18n')).i18nMockFactory());
+vi.mock('~/composables/use-space-role-permission', () => ({
+  useSpaceRolePermission: () => ({
+    getAppPermission: () => mocks.appPermission,
+  }),
+}));
 
 vi.mock('bkui-vue', async importOriginal => ({
   ...(await importOriginal<object>()),
@@ -115,6 +121,7 @@ function strategyInput(label: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.appPermission = { allowed: true, loading: false, message: '' };
   mocks.getUpdateDefault.mockResolvedValue(null);
   mocks.getUpdateEffective.mockResolvedValue(null);
   mocks.getUpdateOverride.mockRejectedValue({ status: 404 });
@@ -129,6 +136,21 @@ installVxeShims();
 Element.prototype.scrollIntoView = vi.fn();
 
 describe('默认配置未落库时的指定环境保存', () => {
+  it('无 app.edit 权限时更新策略编辑入口应禁用且无法进入编辑态', async () => {
+    mocks.appPermission = {
+      allowed: false,
+      loading: false,
+      message: '你暂无编辑该应用配置的权限，请联系空间管理员申请。',
+    };
+    renderWithApp(StrategyHarness);
+    await harnessState.load?.(ENV);
+
+    const editButton = await screen.findByRole('button', { name: '编辑' });
+    expect(editButton).toBeDisabled();
+    await userEvent.click(editButton);
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+  });
+
   it('更新策略应把相对 25% 基线的差异写入环境覆盖', async () => {
     renderWithApp(StrategyHarness);
     await harnessState.load?.(ENV);

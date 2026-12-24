@@ -74,6 +74,10 @@
             <Select.Option
               v-for="item in envTypeList"
               :key="item.id"
+              v-bk-tooltips="{
+                content: getEnvTypeDisabledTip(item.id),
+                disabled: !getEnvTypeDisabledTip(item.id),
+              }"
               :disabled="!allowedEnvTypes.has(item.id)"
               :name="item.name"
               :value="item.id"
@@ -344,6 +348,10 @@
   const allowedEnvTypes = computed(
     () => new Set(envTypeList.filter(item => getCreateEnvPermission(item.id).allowed).map(item => item.id)),
   );
+  function getEnvTypeDisabledTip(envType: string) {
+    if (allowedEnvTypes.value.has(envType)) return '';
+    return getCreateEnvPermission(envType).message;
+  }
   const createPermission = computed(() => getCreateEnvPermission(formData.value.type || undefined));
   const confirmPermission = computed<PermissionButtonState>(() => ({
     disabled: !createPermission.value.allowed,

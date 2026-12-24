@@ -17,7 +17,6 @@
  */
 
 import { computed, ref, watch } from 'vue';
-import type { Ref } from 'vue';
 
 import { Message } from 'bkui-vue';
 import { useI18n } from 'vue-i18n';
@@ -30,6 +29,7 @@ import { useResourceSpecDisplay } from '~/composables/use-resource-spec-display'
 import { type ISearchValue, type ISelectKey, useTableSearchSelect } from '~/composables/use-search';
 import useSearchFilter from '~/composables/use-search-filter';
 import { useAppDetail } from '~/stores/app-detail';
+import { useAppEnvPermissionStore } from '~/stores/app-env-permission';
 
 import type { VxeTableDefines } from '@blueking/vxe-table';
 import type { AppDeployOverviewEnvObj, DeployOverviewInstancesObj, GetAppDeployOverviewRequest } from '~/@types/v1/app';
@@ -187,10 +187,11 @@ export function toCanaryProgress(progress: BatchReleaseProgressOutputObj | null)
  * 部署总览的数据层：负责接口请求、字段适配、筛选、排序和分页。
  * 组件本身只负责布局与事件转发，避免接口的 null 语义和表格展示逻辑混在模板中。
  */
-export function useDeployOverview(envList: Ref<EnvOutput[]>) {
+export function useDeployOverview() {
   const { t } = useI18n();
   const { getResourceText, getResourceTips } = useResourceSpecDisplay();
   const appDetailStore = useAppDetail();
+  const appEnvPermissionStore = useAppEnvPermissionStore();
   const { getDeployStatusInfo, getDeployStatusMaps } = useDeployStatusMap();
 
   const rows = ref<DeployOverviewRow[]>([]);
@@ -289,13 +290,13 @@ export function useDeployOverview(envList: Ref<EnvOutput[]>) {
   });
 
   /**
-   * 新增部署不能直接使用总览行：总览接口不保证返回部署表单所需的完整环境信息。
-   * 因此以 EnvSelect 的可用环境列表为准，再用总览行补充默认副本数。
+   * 新增部署目标来自应用可用环境与可部署环境的交集：仅允许选择有部署权限的环境，
+   * 数据集由 app-env-permission store 统一维护。
    */
   const deployTargets = computed<DeployOverviewDeployTarget[]>(() => {
     const expectedByEnv = new Map(rows.value.map(row => [row.name, row.desiredCount ?? undefined]));
-    return envList.value
-      .filter(env => !!env.name && env.status !== 'NotReady')
+    return appEnvPermissionStore.envList
+      .filter(env => !!env.name && env.status !== 'NotReady' && appEnvPermissionStore.deployableEnvNames.has(env.name))
       .map(env => ({ env, effectiveReplicas: expectedByEnv.get(env.name || '') }));
   });
 

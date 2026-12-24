@@ -97,7 +97,7 @@ describe('公共环境变量：空间编辑权限控制', () => {
     mocks.spacePermission = {
       allowed: false,
       loading: false,
-      message: '暂无编辑空间的权限，请联系空间管理员申请。',
+      message: '你暂无编辑空间的权限，请联系空间管理员申请。',
     };
     const wrapper = mount(PublicEnvVarsSideslider, mountOptions);
     await flushPromises();
@@ -106,7 +106,7 @@ describe('公共环境变量：空间编辑权限控制', () => {
     ['新增环境变量', '导入', '导出'].forEach(text => {
       const button = buttonByText(wrapper, text);
       expect((button?.element as HTMLButtonElement).disabled).toBe(true);
-      expect(button?.attributes('data-tooltip')).toBe('暂无编辑空间的权限，请联系空间管理员申请。');
+      expect(button?.attributes('data-tooltip')).toBe('你暂无编辑空间的权限，请联系空间管理员申请。');
     });
 
     (state.handleCreate as () => void)();

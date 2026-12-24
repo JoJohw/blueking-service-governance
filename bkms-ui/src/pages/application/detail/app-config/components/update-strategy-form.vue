@@ -19,9 +19,11 @@
 <template>
   <BkmsContent
     :collapsible="true"
+    :edit-disabled="!editPermission.allowed || editPermission.loading"
+    :edit-disabled-tips="editPermission.message"
     :editing="isEditing"
     :show-edit-icon="!isEditing"
-    @edit="handleEdit"
+    @edit="handleEditAction"
   >
     <template #title>
       <div class="flex items-center">
@@ -152,6 +154,8 @@
 </template>
 
 <script lang="ts" setup>
+  import { computed } from 'vue';
+
   import { Button, Form, Input } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import {
@@ -161,8 +165,10 @@
   } from '~/@types/v1/app-spec';
   import { AppSpecService } from '~/api/modules/v1';
   import { BKMS_REGEX } from '~/common/const';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import BkmsContent from '~/components/bkms-content.vue';
   import FieldItem from '~/components/field-item.vue';
+  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
 
   import EnvScopeTag from './env-scope-tag.vue';
   import FieldResetHint from './field-reset-hint.vue';
@@ -198,6 +204,12 @@
   }>();
 
   const { t } = useI18n();
+  const { getAppPermission } = useSpaceRolePermission();
+  const editPermission = computed(() => getAppPermission(PERMISSION_KEY.APP_EDIT, '编辑该应用配置'));
+  function handleEditAction() {
+    if (!editPermission.value.allowed) return;
+    handleEdit();
+  }
 
   const appSpecSection = useAppSpecSection<
     AppSpecUpdateStrategyInput,

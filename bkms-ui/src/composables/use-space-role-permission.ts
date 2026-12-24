@@ -21,7 +21,7 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PERMISSION_KEY, PERMISSION_LIST } from '~/common/permissions';
 import { canUsePermission } from '~/common/permissions/rules';
-import { buildStandardEnvMap, getFeatureSourceEnv } from '~/composables/use-env-manager';
+import { buildStandardEnvMap, envTypeMap, getFeatureSourceEnv } from '~/composables/use-env-manager';
 import { useAppDetail } from '~/stores/app-detail';
 import { useAppEnvPermissionStore } from '~/stores/app-env-permission';
 import { useSpaceStore } from '~/stores/space';
@@ -42,7 +42,6 @@ export interface PermissionResult {
 }
 
 interface DeniedTarget {
-  appName?: string;
   env?: EnvOperateTarget;
 }
 
@@ -70,6 +69,30 @@ export function useSpaceRolePermission() {
   const rolesError = computed(() => spaceRolesStore.error);
   /** 可部署环境权限加载中（每次加载都会重新拉取，期间不沿用旧权限结果） */
   const deployLoading = computed(() => appEnvStore.deployableEnvsLoading);
+
+  /** 统一权限加载态/失败态提示出口 */
+  function permissionLoadingResult(): PermissionResult {
+    return { allowed: false, loading: true, message: t('正在加载权限，请稍候。') };
+  }
+
+  function rolesLoadFailedResult(): PermissionResult {
+    return { allowed: false, loading: false, message: t('权限加载失败，请重试。') };
+  }
+
+  function envListLoadFailedResult(): PermissionResult {
+    return { allowed: false, loading: false, message: t('应用环境加载失败，请重试。') };
+  }
+
+  function deployableEnvLoadFailedResult(): PermissionResult {
+    return { allowed: false, loading: false, message: t('可部署环境加载失败，请重试。') };
+  }
+
+  /** 角色权限尚未就绪时的统一加载/失败结果 */
+  function rolesPendingResult(): null | PermissionResult {
+    if (spaceRolesStore.error) return rolesLoadFailedResult();
+    if (!spaceRolesStore.hasLoaded) return permissionLoadingResult();
+    return null;
+  }
 
   /** 特性环境换成来源环境的身份再判定 */
   function toTarget(env: EnvOperateTarget): RoleTarget {
@@ -113,83 +136,98 @@ export function useSpaceRolePermission() {
     );
   }
 
-  /** 部署权限：可部署环境集合可能正在刷新，刷新期间保留旧结果仅用于稳定展示，由 loading 标记阻止操作 */
-  function getDeployPermission(env: EnvOperateTarget): PermissionResult {
-    const loading = appEnvStore.deployableEnvsLoading;
-    const hasResult = appEnvStore.hasDeployResult;
-    if (loading) {
-      const allowed = hasResult ? canDeployEnv(env) : false;
-      return {
-        allowed,
-        loading: true,
-        message: allowed || !hasResult ? '' : deniedMessage(PERMISSION_KEY.ENV_DEPLOY, { env }),
-      };
+  /**
+   * 部署权限统一入口：不传 env 判断当前应用整体部署权限，传 env 判断当前环境部署权限。
+   * 先统一处理加载中/加载失败，再按应用级或环境级给出结果与提示。
+   */
+  function getDeployPermission(env?: EnvOperateTarget): PermissionResult {
+    if (appEnvStore.envListLoading || appEnvStore.deployableEnvsLoading) return permissionLoadingResult();
+    if (appEnvStore.envListError) return envListLoadFailedResult();
+    if (appEnvStore.deployableEnvsError) return deployableEnvLoadFailedResult();
+    if (!appEnvStore.envListLoaded || !appEnvStore.deployableEnvsLoaded) return permissionLoadingResult();
+
+    if (!env) {
+      if (!appEnvStore.envList.length) {
+        return {
+          allowed: false,
+          loading: false,
+          message: t('当前应用暂无可用环境，请先创建环境或联系空间管理员创建。'),
+        };
+      }
+      if (!appEnvStore.deployableEnvNames.size) {
+        return { allowed: false, loading: false, message: deniedActionText(t('将该应用部署到任何环境')) };
+      }
+      return { allowed: true, loading: false, message: '' };
     }
-    if (!appEnvStore.deployableEnvsLoaded) return { allowed: false, loading: true, message: '' };
-    if (appEnvStore.deployableEnvsError) {
-      return { allowed: false, loading: false, message: t('权限加载失败，请重试') };
-    }
+
     const allowed = canDeployEnv(env);
     return {
       allowed,
       loading: false,
-      message: allowed ? '' : deniedMessage(PERMISSION_KEY.ENV_DEPLOY, { env }),
+      message: allowed ? '' : deniedActionText(t('将该应用部署到「{env}」', { env: envLabel(env) })),
     };
   }
 
   /** 判定某个环境上的权限：部署走可部署环境集合，其余走角色权限 */
   function getPermission(permission: PermissionKey, env: EnvOperateTarget): PermissionResult {
     if (permission === PERMISSION_KEY.ENV_DEPLOY) return getDeployPermission(env);
-    if (!spaceRolesStore.hasLoaded) {
-      return {
-        allowed: false,
-        loading: !spaceRolesStore.error,
-        message: spaceRolesStore.error ? t('权限加载失败，请重试') : '',
-      };
-    }
+    const pending = rolesPendingResult();
+    if (pending) return pending;
     const allowed = canUseRolePermissionByEnv(permission, env);
     return { allowed, loading: false, message: allowed ? '' : deniedMessage(permission, { env }) };
+  }
+
+  /** 应用级权限判定（如编辑/删除应用）：只按应用范围判断 */
+  function getAppPermission(permission: PermissionKey, deniedAction?: string): PermissionResult {
+    const pending = rolesPendingResult();
+    if (pending) return pending;
+    const roles = spaceRolesStore.roles as PermissionRole[];
+    const appID = appDetailStore.appID;
+    const allowed = canUsePermission(roles, userStore.currentUsername, permission, { appID });
+    if (allowed) return { allowed: true, loading: false, message: '' };
+    if (deniedAction) return { allowed: false, loading: false, message: deniedActionText(t(deniedAction)) };
+    return { allowed: false, loading: false, message: deniedMessage(permission) };
   }
 
   /** 环境未就绪时 fail-closed，仍如实反映权限加载态；供页面统一调用，避免重复判空与字段展开 */
   function getEnvPermission(permission: PermissionKey, env?: EnvWithSource | null): PermissionResult {
     if (!env?.id || !env.name) {
       const loading = permission === PERMISSION_KEY.ENV_DEPLOY ? deployLoading.value : rolesLoading.value;
-      return { allowed: false, loading, message: '' };
+      return { allowed: false, loading, message: loading ? t('正在加载权限，请稍候。') : '' };
     }
     return getPermission(permission, env as EnvOperateTarget);
   }
 
   /** 创建环境权限：不传 envType 时判断是否存在可创建的环境范围，传入时按目标环境分类判断 */
   function getCreateEnvPermission(envType?: string): PermissionResult {
-    if (!spaceRolesStore.hasLoaded) {
-      return {
-        allowed: false,
-        loading: !spaceRolesStore.error,
-        message: spaceRolesStore.error ? t('权限加载失败，请重试') : '',
-      };
-    }
+    const pending = rolesPendingResult();
+    if (pending) return pending;
     const roles = spaceRolesStore.roles as PermissionRole[];
     const allowed = canUsePermission(roles, userStore.currentUsername, PERMISSION_KEY.ENV_CREATE, { envType });
     if (allowed) return { allowed: true, loading: false, message: '' };
-    return {
-      allowed: false,
-      loading: false,
-      message: deniedMessage(PERMISSION_KEY.ENV_CREATE),
-    };
+    const message = envType
+      ? deniedActionText(
+          t('创建「{env}」环境', {
+            env: envTypeMap[envType]?.name || envType,
+          }),
+        )
+      : deniedActionText(t('创建标准环境'));
+    return { allowed: false, loading: false, message };
   }
 
-  /** 统一的无权限提示出口：按权限项 scope 与环境/应用目标选择文案 */
+  /** 统一的无权限动作提示出口 */
+  function deniedActionText(action: string) {
+    return t('你暂无{action}的权限，请联系空间管理员申请。', { action });
+  }
+
+  /** 统一的无权限提示出口：按权限项 scope 与环境目标选择文案 */
   function deniedMessage(permission: PermissionKey, target: DeniedTarget = {}) {
     const item = PERMISSION_LIST.find(entry => entry.key === permission);
     const action = actionText(permission);
-    if (item?.scope === 'app' && target.appName) {
-      return t('暂无 {app} 应用的{action}权限，请联系空间管理员申请。', { action, app: target.appName });
-    }
     if ((item?.scope === 'env' || item?.scope === 'app-env') && target.env) {
-      return t('暂无 {env} 环境的{action}权限，请联系空间管理员申请。', { action, env: envLabel(target.env) });
+      return t('你暂无 {env} 环境的{action}权限，请联系空间管理员申请。', { action, env: envLabel(target.env) });
     }
-    return t('暂无{action}的权限，请联系空间管理员申请。', { action });
+    return deniedActionText(action);
   }
 
   function actionText(permission: PermissionKey) {
@@ -200,13 +238,8 @@ export function useSpaceRolePermission() {
 
   /** 空间级权限判定（如空间编辑）：仅校验角色是否拥有权限项，不区分应用/环境范围 */
   function getSpacePermission(permission: PermissionKey): PermissionResult {
-    if (!spaceRolesStore.hasLoaded) {
-      return {
-        allowed: false,
-        loading: !spaceRolesStore.error,
-        message: spaceRolesStore.error ? t('权限加载失败，请重试') : '',
-      };
-    }
+    const pending = rolesPendingResult();
+    if (pending) return pending;
     const roles = spaceRolesStore.roles as PermissionRole[];
     if (canUsePermission(roles, userStore.currentUsername, permission)) {
       return { allowed: true, loading: false, message: '' };
@@ -216,6 +249,11 @@ export function useSpaceRolePermission() {
       loading: false,
       message: deniedMessage(permission),
     };
+  }
+
+  /** 重试加载当前应用的环境与可部署环境权限数据 */
+  function retryAppEnvPermission() {
+    if (appDetailStore.appID) void appEnvStore.loadAppEnvPermission(appDetailStore.appID);
   }
 
   /** 角色列表加载失败后重试 */
@@ -234,10 +272,13 @@ export function useSpaceRolePermission() {
 
   return {
     deployLoading,
+    getAppPermission,
     getCreateEnvPermission,
+    getDeployPermission,
     getEnvPermission,
     getPermission,
     getSpacePermission,
+    retryAppEnvPermission,
     retryRoles,
     rolesError,
     rolesLoading,
