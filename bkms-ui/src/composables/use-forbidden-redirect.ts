@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 export const FORBIDDEN_REASON = {
   ENV: 'env',
@@ -28,11 +28,16 @@ export type ForbiddenReason = (typeof FORBIDDEN_REASON)[keyof typeof FORBIDDEN_R
 /** 无权限时统一跳转 403 页，由 403 页按 reason 展示对应文案 */
 export function useForbiddenRedirect() {
   const router = useRouter();
+  const route = useRoute();
 
   function redirectTo403(type: ForbiddenReason) {
+    const spaceQuery: { space?: string } = {};
+    if (typeof route.params.space === 'string' && route.params.space) {
+      spaceQuery.space = route.params.space;
+    }
     void router.replace({
       name: '403',
-      query: { type },
+      query: { type, ...spaceQuery },
     });
   }
 

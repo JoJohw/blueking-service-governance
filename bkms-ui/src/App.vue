@@ -48,7 +48,7 @@
           @click="handleGotoHome"
           >{{ t('蓝鲸服务治理') }}</span
         >
-        <template v-if="!isGlobalRoute">
+        <template v-if="showSpaceSelector">
           <Divider
             class="h-[14px] !mx-[12px]"
             color="var(--bkms-neutral-2)"
@@ -158,6 +158,14 @@
       route?.name === 'designer' ||
       route.meta.menuId === 'PLATFORM',
   );
+
+  // 403 页无法确定可用空间时不展示空间选择器，避免只剩空白箭头
+  const showSpaceSelector = computed(() => {
+    if (isGlobalRoute.value) return false;
+    if (route.name !== '403') return true;
+    const space = spaceStore.currentSpace;
+    return Boolean(space) && spaceStore.list.some(item => item.id === space);
+  });
 
   // 一级导航列表
   const navList = getNavList();

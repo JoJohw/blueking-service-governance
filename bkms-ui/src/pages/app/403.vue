@@ -35,7 +35,7 @@
       </h2>
       <div
         v-if="forbiddenState.showApply"
-        class="flex justify-center gap-[12px]"
+        class="mb-[12px] flex justify-center gap-[12px]"
       >
         <div
           v-for="role in roles"
@@ -53,6 +53,22 @@
             {{ t(role.label) }}
           </Button>
         </div>
+      </div>
+      <div class="flex justify-center gap-[12px]">
+        <Button
+          v-if="canReturnEnvList"
+          theme="primary"
+          @click="handleBackEnvList"
+        >
+          {{ t('返回环境列表') }}
+        </Button>
+        <Button
+          v-else
+          theme="primary"
+          @click="handleBackHome"
+        >
+          {{ t('返回首页') }}
+        </Button>
       </div>
     </div>
   </div>
@@ -108,11 +124,16 @@
   const isForbidden = ref(false);
   const isLoading = ref(true);
   const roleGroupIDs = ref<Partial<Record<RoleCode, string>>>({});
-  const forbiddenState = computed(() => {
-    const type = getQueryValue(route.query.type);
-    if (type === FORBIDDEN_REASON.ENV) return FORBIDDEN_STATE_MAP[FORBIDDEN_REASON.ENV];
-    return FORBIDDEN_STATE_MAP[FORBIDDEN_REASON.SPACE];
-  });
+  /** 环境无权限时由跳转方带入的原空间，用于返回环境列表 */
+  const originSpace = computed(() => getQueryValue(route.query.space));
+  /** 是否为环境无权限（由环境详情接口判定） */
+  const isEnvForbidden = computed(() => getQueryValue(route.query.type) === FORBIDDEN_REASON.ENV);
+  /** 仅无环境权限且能确定原空间时，才提供返回环境列表 */
+  const canReturnEnvList = computed(() => isEnvForbidden.value && Boolean(originSpace.value));
+  /** 当前无权限场景对应的标题与申请入口 */
+  const forbiddenState = computed(() =>
+    isEnvForbidden.value ? FORBIDDEN_STATE_MAP[FORBIDDEN_REASON.ENV] : FORBIDDEN_STATE_MAP[FORBIDDEN_REASON.SPACE],
+  );
   // 统一去掉末尾斜杠，避免拼接申请路径时出现双斜杠。
   const iamURL = import.meta.env.BK_IAM_URL.trim().replace(/\/$/, '');
 
@@ -143,13 +164,25 @@
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 
+  function handleBackEnvList() {
+    if (!originSpace.value) return;
+    void router.replace({ name: 'env', params: { space: originSpace.value } });
+  }
+
+  function handleBackHome() {
+    spaceStore.updateCurrentSpace('');
+    void router.replace({ name: 'home' });
+  }
+
   function normalizeError(error: unknown): WorkspaceLookupError {
     return error && typeof error === 'object' ? (error as WorkspaceLookupError) : {};
   }
 
   async function verifyWorkspace() {
     // 环境无权限由环境详情接口已确认；若仍校验空间会被判定有权限并跳回环境详情，形成循环
-    if (getQueryValue(route.query.type) === FORBIDDEN_REASON.ENV) {
+    if (isEnvForbidden.value) {
+      // 还原原空间，保证顶栏空间导航可用并能返回该空间环境列表
+      if (originSpace.value) spaceStore.updateCurrentSpace(originSpace.value);
       isForbidden.value = true;
       isLoading.value = false;
       return;
