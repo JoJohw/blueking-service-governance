@@ -285,7 +285,7 @@
               :title="$t('确认移除该成员？')"
               trigger="click"
               width="280"
-              @confirm="emits('removeMember', { role: activeRole, username: row.username })"
+              @confirm="handleRemoveMember(row.username)"
             >
               <Button
                 v-bk-tooltips="manageTooltip"
@@ -340,8 +340,6 @@
     envList: EnvOutput[];
     /** 角色成员发生变更时由父级自增，触发成员列表重新拉取 */
     refreshKey?: number;
-    /** 正在移出的成员，用于该行等待提示 */
-    removingUsername?: string;
   }>();
 
   const emits = defineEmits<{
@@ -349,76 +347,20 @@
     (e: 'cloneRole', role: RoleOutputObj): void;
     (e: 'deleteRole', role: RoleOutputObj): void;
     (e: 'editRole', role: RoleOutputObj): void;
-    (e: 'removeMember', payload: { role: RoleOutputObj; username: string }): void;
+    (e: 'memberRemoved', username: string): void;
     (e: 'roleUpdated'): void;
   }>();
-
-  function closeRename() {
-    renameVisible.value = false;
-  }
-
-  function handleClone() {
-    if (!canManage.value || !activeRole.value) return;
-    emits('cloneRole', activeRole.value);
-  }
-
-  function handleDelete() {
-    if (!canManage.value || !activeRole.value || activeRole.value.builtin) return;
-    emits('deleteRole', activeRole.value);
-  }
-
-  function handleEdit() {
-    if (!canManage.value || !activeRole.value || activeRole.value.builtin) return;
-    emits('editRole', activeRole.value);
-  }
-
-  function handleRename() {
-    if (!canManage.value || !activeRole.value || activeRole.value.builtin) return;
-    renameDraft.name = activeRole.value.name ?? '';
-    renameError.value = '';
-    renameVisible.value = true;
-  }
-
-  /** 判断新名称是否与已有角色重名（排除当前角色自身） */
-  function nameTaken(value: string) {
-    const name = String(value || '').trim();
-    return spaceRolesStore.roles.some(
-      role => role.roleCode !== activeRole.value?.roleCode && (role.name ?? '').trim() === name,
-    );
-  }
-
-  async function submitRename() {
-    const role = activeRole.value;
-    if (!role || role.builtin || renaming.value) return;
-    const name = renameDraft.name.trim();
-    if (!name) {
-      renameError.value = t('角色名称不能为空');
-      return;
-    }
-    if (nameTaken(name)) {
-      renameError.value = t('角色名称已存在');
-      return;
-    }
-    renameError.value = '';
-    renaming.value = true;
-    try {
-      await renameRole({ role: role as EditableRole, name });
-      emits('roleUpdated');
-      renameVisible.value = false;
-    } finally {
-      renaming.value = false;
-    }
-  }
 
   const { roleScopeText } = useRoleScopeDisplay(
     () => props.appList,
     () => props.envList,
   );
   const { t } = useI18n();
-  const { renameRole } = useSpaceRoleUpdate();
+  const { renameRole, removeRoleMember } = useSpaceRoleUpdate();
   const spaceStore = useSpaceStore();
   const spaceRolesStore = useSpaceRolesStore();
   const userNameStore = useUserNameStore();
+  const removingUsername = ref('');
 
   /** 是否展示角色重命名气泡 */
   const renameVisible = ref(false);
@@ -474,11 +416,14 @@
     placement: 'right' as const,
   }));
 
+  function closeRename() {
+    renameVisible.value = false;
+  }
+
   /** 把用户名转换为展示名 */
   function displayName(username: string) {
     return userNameStore.getDisplayName(username) || username;
   }
-
   async function fetchRoleMembers() {
     const workspaceID = spaceStore.currentSpace;
     const roleCode = activeId.value;
@@ -506,6 +451,72 @@
       setTypeToError();
     } finally {
       if (memberRequestGuard.isCurrent(request)) memberLoading.value = false;
+    }
+  }
+
+  function handleClone() {
+    if (!canManage.value || !activeRole.value) return;
+    emits('cloneRole', activeRole.value);
+  }
+
+  function handleDelete() {
+    if (!canManage.value || !activeRole.value || activeRole.value.builtin) return;
+    emits('deleteRole', activeRole.value);
+  }
+
+  function handleEdit() {
+    if (!canManage.value || !activeRole.value || activeRole.value.builtin) return;
+    emits('editRole', activeRole.value);
+  }
+
+  /** 移除角色成员：成功后交给父页统一处理刷新或跳转 */
+  async function handleRemoveMember(username: string) {
+    const role = activeRole.value;
+    if (!canManage.value || !role || removingUsername.value) return;
+    removingUsername.value = username;
+    try {
+      await removeRoleMember({ role: role as EditableRole, username });
+      emits('memberRemoved', username);
+    } finally {
+      removingUsername.value = '';
+    }
+  }
+
+  function handleRename() {
+    if (!canManage.value || !activeRole.value || activeRole.value.builtin) return;
+    renameDraft.name = activeRole.value.name ?? '';
+    renameError.value = '';
+    renameVisible.value = true;
+  }
+
+  /** 判断新名称是否与已有角色重名（排除当前角色自身） */
+  function nameTaken(value: string) {
+    const name = String(value || '').trim();
+    return spaceRolesStore.roles.some(
+      role => role.roleCode !== activeRole.value?.roleCode && (role.name ?? '').trim() === name,
+    );
+  }
+
+  async function submitRename() {
+    const role = activeRole.value;
+    if (!role || role.builtin || renaming.value) return;
+    const name = renameDraft.name.trim();
+    if (!name) {
+      renameError.value = t('角色名称不能为空');
+      return;
+    }
+    if (nameTaken(name)) {
+      renameError.value = t('角色名称已存在');
+      return;
+    }
+    renameError.value = '';
+    renaming.value = true;
+    try {
+      await renameRole({ role: role as EditableRole, name });
+      emits('roleUpdated');
+      renameVisible.value = false;
+    } finally {
+      renaming.value = false;
     }
   }
 

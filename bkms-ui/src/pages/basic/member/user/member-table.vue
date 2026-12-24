@@ -156,7 +156,6 @@
   import { Button, InfoBox, Input, Message } from 'bkui-vue';
   import { Plus } from 'bkui-vue/lib/icon';
   import { useI18n } from 'vue-i18n';
-  import { useRouter } from 'vue-router';
   import { WorkspaceService } from '~/api/modules/v1/workspace';
   import { PERMISSION_KEY } from '~/common/permissions';
   import ContentSkeleton from '~/components/skeleton/content-skeleton.vue';
@@ -168,7 +167,6 @@
   import useDynamicsHeight from '~/composables/use-table-height';
   import { useSpaceStore } from '~/stores/space';
   import { useSpaceRolesStore } from '~/stores/space-roles';
-  import { useUserStore } from '~/stores/user';
   import { useUserNameStore } from '~/stores/user-name';
 
   import { useRoleScopeDisplay } from '../composables/use-role-scope-display';
@@ -208,7 +206,7 @@
   );
   const emits = defineEmits<{
     'add-member': [];
-    changed: [];
+    'member-removed': [username: string];
     refresh: [];
   }>();
 
@@ -219,9 +217,7 @@
   );
   const spaceStore = useSpaceStore();
   const spaceRolesStore = useSpaceRolesStore();
-  const userStore = useUserStore();
   const userNameStore = useUserNameStore();
-  const router = useRouter();
   /** 表格高度 = 视口 - 两层页面头部 - 标题 - 工具行 - 容器留白，随窗口/侧栏变化重算 */
   const { maxHeight } = useDynamicsHeight(60, [
     '.bk-navigation-header',
@@ -325,12 +321,7 @@
           { validateCode: false },
         );
         Message({ theme: 'success', message: t('删除成功') });
-        // 删除自己后已失去当前空间访问权限，继续刷新会连续触发 403，直接回首页
-        if (row.username === userStore.currentUsername) {
-          await router.replace({ name: 'home' });
-          return;
-        }
-        emits('changed');
+        emits('member-removed', row.username);
       },
     });
   }

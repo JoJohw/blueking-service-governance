@@ -193,7 +193,7 @@
     { loading: false },
   );
   const emits = defineEmits<{
-    (e: 'changed'): void;
+    'member-removed': [username: string];
   }>();
 
   const { t } = useI18n();
@@ -239,7 +239,7 @@
           username,
         };
         await removeRoleMember(params);
-        emits('changed');
+        emits('member-removed', username);
       },
     });
   }

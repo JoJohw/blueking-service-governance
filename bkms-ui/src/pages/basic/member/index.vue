@@ -297,12 +297,11 @@
               :can-manage="canManage"
               :env-list="envList"
               :refresh-key="roleMembersRefreshKey"
-              :removing-username="removingUsername"
               @add-member="openRoleMember"
               @clone-role="openRoleCreate"
               @delete-role="requestDeleteRole"
               @edit-role="openRoleEdit"
-              @remove-member="removeRoleMember"
+              @member-removed="handleMemberRemoved"
               @role-updated="refreshMemberPageData"
             />
             <!-- 视图二：角色视角的全部成员 / 某角色的成员表 -->
@@ -317,7 +316,7 @@
               :role-filter="activeId"
               :users="workspaceUsers"
               @add-member="isAddMemberShow = true"
-              @changed="refreshMemberPageData"
+              @member-removed="handleMemberRemoved"
               @refresh="refreshMemberPageData"
             />
             <!-- 视图三：成员视角选中成员的详情 -->
@@ -333,7 +332,7 @@
               :env-list="envList"
               :loading="memberListLoading"
               :member="activeMember"
-              @changed="refreshMemberPageData"
+              @member-removed="handleMemberRemoved"
             />
           </div>
         </template>
@@ -408,7 +407,6 @@
 
   import EntityListItem from './components/entity-list-item.vue';
   import EntityListRow from './components/entity-list-row.vue';
-  import { type EditableRole, type RemoveMemberParams, useSpaceRoleUpdate } from './composables/use-space-role-update';
   import PermissionMatrix from './role/permission-matrix.vue';
   import RoleCreateDrawer from './role/role-create-drawer.vue';
   import RoleEditDrawer from './role/role-edit-drawer.vue';
@@ -430,7 +428,6 @@
   const { t } = useI18n();
   const { createPlaceholder } = useSearchPlaceholder();
   const memberRequestGuard = useLatestRequest();
-  const { removeRoleMember: updateRemoveRoleMember } = useSpaceRoleUpdate();
 
   /** 角色列表搜索关键词 */
   const keyword = ref('');
@@ -472,8 +469,6 @@
   const memberListLoading = ref(false);
   /** 成员列表加载失败状态 */
   const memberListError = ref(false);
-  /** 正在移出角色的成员，用于该行等待提示 */
-  const removingUsername = ref('');
   /** 角色成员变更后自增，驱动角色详情成员列表重新拉取 */
   const roleMembersRefreshKey = ref(0);
 
@@ -537,6 +532,37 @@
       h('div', [`${label}：`, h('span', { class: 'bkms-text-title' }, name)]),
       h('p', { class: 'mt-[16px] px-[16px] py-[12px] bkms-bg-page' }, notice),
     ]);
+  }
+
+  /** 移除成员或角色成员成功后的统一收口：操作自己时先确认是否仍能访问空间 */
+  async function handleMemberRemoved(username: string) {
+    // 操作他人：不影响自己的访问权限，直接刷新相关数据
+    if (username !== userStore.currentUsername) {
+      if (activeMemberUsername.value === username) activeMemberUsername.value = '';
+      roleMembersRefreshKey.value += 1;
+      await refreshMemberPageData();
+      return;
+    }
+    // 操作自己：先确认是否仍能访问当前空间，再决定刷新还是回首页
+    const targetSpaceID = spaceStore.currentSpace;
+    let stillAccessible: boolean;
+    try {
+      const list = await spaceStore.refreshWorkspaceList();
+      stillAccessible = list.some(item => item.id === targetSpaceID);
+    } catch (error) {
+      // 查询失败由全局提示，不据此认定自己已被移出空间
+      console.error(error);
+      return;
+    }
+    // 已失去空间访问权限：清除旧空间状态并回首页
+    if (!stillAccessible) {
+      spaceStore.updateCurrentSpace('');
+      await router.replace({ name: 'home' });
+      return;
+    }
+    // 仍可访问：刷新权限与成员数据
+    roleMembersRefreshKey.value += 1;
+    await refreshMemberPageData();
   }
 
   /** 新建或克隆成功后刷新角色与成员数据，并选中新角色 */
@@ -667,23 +693,6 @@
     ]);
   }
 
-  /** 单角色移除，成功提示由 hook 统一给出；这里只做权限兜底和等待提示 */
-  async function removeRoleMember({ role, username }: { role: RoleOutputObj; username: string }) {
-    if (!canManage.value) return;
-    const params: RemoveMemberParams = {
-      role: role as EditableRole,
-      username,
-    };
-    removingUsername.value = username;
-    try {
-      await updateRemoveRoleMember(params);
-      roleMembersRefreshKey.value += 1;
-      await refreshMemberPageData();
-    } finally {
-      removingUsername.value = '';
-    }
-  }
-
   /** 成员视角删除成员即移出空间，影响说明与角色视角的成员表保持一致 */
   function requestDeleteMember(member: { username: string }) {
     if (!canManage.value) return;
@@ -704,13 +713,7 @@
           { validateCode: false },
         );
         Message({ theme: 'success', message: t('删除成功') });
-        // 删除自己后已失去当前空间访问权限，继续刷新会连续触发 403，直接回首页
-        if (member.username === userStore.currentUsername) {
-          await router.replace({ name: 'home' });
-          return;
-        }
-        if (activeMemberUsername.value === member.username) activeMemberUsername.value = '';
-        await refreshMemberPageData();
+        await handleMemberRemoved(member.username);
       },
     });
   }
