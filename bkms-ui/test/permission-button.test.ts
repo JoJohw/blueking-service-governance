@@ -172,16 +172,25 @@ describe('PermissionButton', () => {
     expect(button.classes()).toContain('is-text');
   });
 
-  it('uses bk-tooltips when enabled and falls back to permission tooltip when disabled', async () => {
+  it('权限拒绝时权限提示优先于业务提示，有权限时使用业务提示', async () => {
     const { wrapper } = renderButton({
       bkTooltips: { content: '当前正在部署中', disabled: false },
       permission: makePermission({ disabled: true, tooltip: '暂无部署权限' }),
     });
 
-    expect(tooltipOf(wrapper)).toEqual({ content: '当前正在部署中', disabled: false });
+    expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });
 
     await wrapper.setProps({
+      permission: makePermission(),
+    });
+
+    expect(tooltipOf(wrapper)).toEqual({ content: '当前正在部署中', disabled: false });
+  });
+
+  it('falls back to permission tooltip when business tooltip is hidden', () => {
+    const { wrapper } = renderButton({
       bkTooltips: { content: '当前正在部署中', disabled: true },
+      permission: makePermission({ disabled: true, tooltip: '暂无部署权限' }),
     });
 
     expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });

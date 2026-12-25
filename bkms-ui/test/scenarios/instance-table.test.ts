@@ -235,7 +235,7 @@ beforeEach(() => {
   tableSettingsCalls.options = [];
 });
 
-async function renderTable(data: AppInstanceOutputObj[]) {
+async function renderTable(data: AppInstanceOutputObj[], extraProps: Record<string, unknown> = {}) {
   const { default: instanceTable } =
     await import('~/pages/application/detail/deploy/instance-list/components/instance-table.vue');
   return render(instanceTable, {
@@ -244,6 +244,7 @@ async function renderTable(data: AppInstanceOutputObj[]) {
       envName: 'prod',
       mode: 'single',
       showEnvHeader: false,
+      ...extraProps,
     },
     global: {
       mocks: { $t: (value: string) => value },
@@ -341,6 +342,41 @@ describe('实例列表：WeTerm 入口', () => {
     await fireEvent.click(screen.getByText('WeTERM'));
 
     expect(emitted()['row-action']).toBeUndefined();
+  });
+});
+
+describe('实例列表：部署权限控制行操作', () => {
+  it('无部署权限时行内调整权重与灰度不可用', async () => {
+    const { emitted } = await renderTable([{ id: 'pod-running', polarisInfos: [{}], status: 'Running' }], {
+      permission: { disabled: true, tooltip: '你暂无部署权限' },
+    });
+
+    const weightButton = screen.getByText('调整权重').closest('button');
+    expect(weightButton?.disabled).toBe(true);
+    await fireEvent.click(weightButton!);
+    const grayItem = screen.getByText('灰度');
+    expect(grayItem.className).toContain('is-disabled');
+    await fireEvent.click(grayItem);
+
+    expect(emitted()['row-action']).toBeUndefined();
+  });
+
+  it('有部署权限时行内调整权重仍可触发', async () => {
+    const { emitted } = await renderTable([{ id: 'pod-running', polarisInfos: [{}], status: 'Running' }], {
+      permission: { disabled: false, tooltip: '' },
+    });
+
+    await fireEvent.click(screen.getByText('调整权重'));
+
+    expect(emitted()['row-action']).toEqual([
+      [
+        {
+          action: 'weight',
+          envName: 'prod',
+          instance: { id: 'pod-running', polarisInfos: [{}], status: 'Running' },
+        },
+      ],
+    ]);
   });
 });
 

@@ -71,6 +71,7 @@
         :instance-source-mode="getEnvInstanceSourceMode(envName)"
         :is-federation="isEnvFederation(envName)"
         mode="multiEnv"
+        :permission="getEnvDeployPermission(envName)"
         :selected-env-name="selectedEnvName"
         show-env-header
         @data-loaded="handleEnvDataLoaded"
@@ -257,6 +258,17 @@
     return all;
   }
 
+  function getEnvDeployPermission(envName: string): PermissionButtonState | undefined {
+    const envItem = envStore.envList?.find(env => env.name === envName);
+    if (!envItem) return undefined;
+    const permission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
+    return {
+      loading: permission.loading,
+      disabled: !permission.allowed,
+      tooltip: permission.message,
+    };
+  }
+
   function getSelectedEnvItem() {
     return envStore.envList?.find(env => env.name === selectedEnvName.value);
   }
@@ -310,18 +322,13 @@
     }
     await Promise.all(tasks);
   }
-
-  // 移除部署快捷操作
-  const selectedEnvPermission = computed<PermissionButtonState | undefined>(() => {
-    const envItem = getSelectedEnvItem();
-    if (!envItem) return undefined;
-    const permission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
-    return {
-      loading: permission.loading,
-      disabled: !permission.allowed,
-      tooltip: permission.message,
-    };
-  });
+  // 跨环境批量操作必须全部环境都有权限，任一环境无权限即整体禁用并展示该环境提示
+  const selectedEnvPermission = computed<PermissionButtonState | undefined>(() =>
+    [...envSelections.value]
+      .filter(([, selections]) => selections.length > 0)
+      .map(([envName]) => getEnvDeployPermission(envName))
+      .find(permission => permission?.disabled),
+  );
 
   function handleRemoveDeploy() {
     const envItem = getSelectedEnvItem();

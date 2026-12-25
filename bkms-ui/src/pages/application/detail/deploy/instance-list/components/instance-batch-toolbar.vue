@@ -33,13 +33,14 @@
       trigger="hover"
     >
       <span class="inline-flex">
-        <Button
+        <PermissionButton
           class="bkms-bg-card"
           :disabled="isDeleteDisabled"
+          :permission="permission"
           @click="emit('delete')"
         >
           {{ $t('删除') }}
-        </Button>
+        </PermissionButton>
       </span>
       <template #content>
         <!-- 单环境、多环境全量选择实例，删除提示 -->
@@ -65,29 +66,31 @@
         </span>
       </template>
     </Popover>
-    <Button
+    <PermissionButton
       v-if="adminCommandSupported"
-      v-bk-tooltips="{
+      :bk-tooltips="{
         content: $t('跨页全选后暂不支持执行管理命令'),
         disabled: !selectedCount || !disableAdminCommand,
       }"
       class="bkms-bg-card"
       :disabled="!selectedCount || disableAdminCommand"
+      :permission="permission"
       @click="emit('admin-command')"
     >
       {{ $t('管理命令') }}
-    </Button>
-    <Button
-      v-bk-tooltips="{
+    </PermissionButton>
+    <PermissionButton
+      :bk-tooltips="{
         content: $t('未获取到北极星信息，无法调整权重'),
         disabled: !hasSelection || canAdjustWeight,
       }"
       class="bkms-bg-card"
       :disabled="!hasSelection || !canAdjustWeight"
+      :permission="permission"
       @click="emit('weight')"
     >
       {{ $t('调整权重') }}
-    </Button>
+    </PermissionButton>
     <Dropdown
       placement="bottom-start"
       :popover-options="{ clickContentAutoHide: true }"
@@ -101,18 +104,19 @@
       </Button>
       <template #content>
         <Dropdown.DropdownMenu>
-          <Dropdown.DropdownItem
-            v-bk-tooltips="{
+          <PermissionButton
+            :is="DropdownMenuItem"
+            :bk-tooltips="{
               content: grayTooltipContent,
               disabled: isGrayTooltipDisabled,
               placement: 'right',
             }"
-            :aria-disabled="isGrayDisabled"
-            :class="{ '!text-bkms-navy-5 !cursor-not-allowed hover:!bg-transparent': isGrayDisabled }"
-            @click="handleGrayClick"
+            :disabled="isGrayDisabled"
+            :permission="permission"
+            @click="emit('gray')"
           >
             {{ $t('灰度') }}
-          </Dropdown.DropdownItem>
+          </PermissionButton>
         </Dropdown.DropdownMenu>
       </template>
     </Dropdown>
@@ -124,6 +128,7 @@
 
   import { Button, Dropdown, Popover } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
+  import DropdownMenuItem from '~/components/dropdown-menu-item.vue';
   import { isRuntimeModSupported } from '~/composables/use-app-runtime';
   import { useAppDetail } from '~/stores/app-detail';
 
@@ -138,7 +143,7 @@
       disableGray?: boolean; // 是否禁用灰度（跨页全选/多环境选中时）
       grayDisabledTip?: string; // 灰度被能力限制禁用时的优先提示
       isAllInstancesSelected: boolean; // 是否已全选所有实例
-      permission?: PermissionButtonState; // 「移除部署」快捷入口的权限状态
+      permission?: PermissionButtonState; // 同属部署权限的批量操作权限状态
       selectedCount: number; // 已选实例数量
       showRemoveDeployShortcut?: boolean; // 是否展示“移除部署”快捷入口
     }>(),
@@ -168,14 +173,6 @@
   // 灰度菜单项是否禁用：未选中 / 跨页全选禁用 / 不允许灰度部署
   const isGrayDisabled = computed(() => !props.selectedCount || props.disableGray || !props.canGrayDeploy);
 
-  function handleGrayClick(event: MouseEvent) {
-    if (isGrayDisabled.value) {
-      event.stopPropagation();
-      return;
-    }
-    emit('gray');
-  }
-
   // 灰度菜单项 tooltip 文案：优先使用能力受限提示，其次按禁用原因给出对应文案
   const grayTooltipContent = computed(
     () =>
@@ -192,12 +189,15 @@
   const isRemoveDeployShortcutVisible = computed(
     () => props.showRemoveDeployShortcut && hasSelection.value && !props.disableDelete && props.isAllInstancesSelected,
   );
-  // 删除按钮禁用：无选中 或 外部禁用 或 已全选
+  // 删除按钮禁用：无选中 或 外部禁用 或 已全选（权限禁用由 PermissionButton 统一处理）
   const isDeleteDisabled = computed(() => !hasSelection.value || props.disableDelete || props.isAllInstancesSelected);
 
-  // 删除 Popover 是否不触发：无选中 或（未禁用删除且未全选，此时不需要提示）
+  // 删除 Popover 是否不触发：无选中 或 无部署权限 或（未禁用删除且未全选，此时不需要提示）
   const isDeletePopoverDisabled = computed(
-    () => !hasSelection.value || (!props.disableDelete && !isRemoveDeployShortcutVisible.value),
+    () =>
+      !hasSelection.value ||
+      Boolean(props.permission?.disabled) ||
+      (!props.disableDelete && !isRemoveDeployShortcutVisible.value),
   );
 
   // 点击“移除部署”快捷入口：先隐藏 Popover，再触发事件

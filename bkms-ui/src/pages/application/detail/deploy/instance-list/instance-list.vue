@@ -76,6 +76,7 @@
         :filter-options="filterOptions"
         :is-federation="isFederationEnv"
         mode="single"
+        :permission="permission"
         show-filter
         @filter-change="handleFilterChange"
         @row-action="handleRowAction"

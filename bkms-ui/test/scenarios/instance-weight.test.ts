@@ -212,6 +212,32 @@ describe('实例批量调整权重', () => {
     expect(wrapper.emitted('weight')).toHaveLength(1);
   });
 
+  it('无部署权限时批量删除、调整权重与灰度均置灰且不触发', async () => {
+    const wrapper = mount(InstanceBatchToolbar, {
+      props: {
+        canAdjustWeight: true,
+        canGrayDeploy: true,
+        isAllInstancesSelected: false,
+        permission: { disabled: true, tooltip: '你暂无部署权限' },
+        selectedCount: 2,
+      },
+      global,
+    });
+    const weightButton = wrapper.findAll('button').find(button => button.text() === '调整权重');
+    const deleteButton = wrapper.findAll('button').find(button => button.text() === '删除');
+    const grayItem = wrapper.find('[role="menuitem"]');
+    expect(weightButton?.attributes('disabled')).toBeDefined();
+    expect(deleteButton?.attributes('disabled')).toBeDefined();
+    expect(grayItem.attributes('aria-disabled')).toBe('true');
+
+    await deleteButton?.trigger('click');
+    await weightButton?.trigger('click');
+    await grayItem.trigger('click');
+    expect(wrapper.emitted('delete')).toBeUndefined();
+    expect(wrapper.emitted('weight')).toBeUndefined();
+    expect(wrapper.emitted('gray')).toBeUndefined();
+  });
+
   it('单个实例显示名称与当前权重，并提交该实例 ID', async () => {
     const wrapper = mountWeightDialog({ initialWeight: 42, instanceIds: ['pod-1'] });
     await wrapper.setProps({ visible: true });

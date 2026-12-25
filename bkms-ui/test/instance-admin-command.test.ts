@@ -26,14 +26,21 @@ const state = vi.hoisted(() => ({ runtime: null as null | PublicView }));
 vi.mock('~/stores/app-detail', () => ({ useAppDetail: () => state }));
 vi.mock('vue-i18n', async () => (await import('./helpers/mock-i18n')).i18nMockFactory());
 
-function mountToolbar() {
+function mountToolbar(props: Record<string, unknown> = {}) {
   return shallowMount(InstanceBatchToolbar, {
-    props: { canAdjustWeight: false, canGrayDeploy: false, isAllInstancesSelected: false, selectedCount: 1 },
+    props: {
+      canAdjustWeight: false,
+      canGrayDeploy: false,
+      isAllInstancesSelected: false,
+      selectedCount: 1,
+      ...props,
+    },
     global: {
       mocks: { $t: (key: string) => key },
       directives: { 'bk-tooltips': {} },
       stubs: {
         Button: { emits: ['click'], template: `<button @click="$emit('click')"><slot /></button>` },
+        PermissionButton: false,
       },
     },
   });
@@ -60,4 +67,16 @@ describe('实例批量操作：管理命令能力', () => {
       wrapper.unmount();
     },
   );
+
+  it('无部署权限时管理命令应置灰且不触发操作', async () => {
+    state.runtime = { type: 'bkmsApp', framework: 'taf', mods: { adminCommand: { supported: true } } };
+    const wrapper = mountToolbar({
+      permission: { disabled: true, tooltip: '你暂无将该应用部署到「prod」的权限，请联系空间管理员申请。' },
+    });
+    const button = wrapper.findAll('button').find(item => item.text() === '管理命令');
+    expect(button?.attributes('disabled')).toBeDefined();
+    await button!.trigger('click');
+    expect(wrapper.emitted('admin-command')).toBeUndefined();
+    wrapper.unmount();
+  });
 });

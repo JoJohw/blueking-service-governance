@@ -21,7 +21,7 @@
     v-if="enabled"
     v-bk-tooltips="{
       content: errorTips,
-      disabled: !isError,
+      disabled: !isError || tooltipDisabled,
       modifiers: tooltipModifiers,
     }"
     :class="!isError ? '!bg-bkms-purple-7 !border-bkms-purple-5 !text-bkms-purple-2' : ''"
@@ -55,6 +55,8 @@
     enabled?: boolean;
     size?: 'large' | 'medium' | 'small';
     status?: AutoScaleStatus | null;
+    /** 外层触发器禁用时关闭自身错误提示，避免与权限提示重叠 */
+    tooltipDisabled?: boolean;
   }
 
   type TooltipPopperState = {
@@ -69,6 +71,7 @@
     enabled: false,
     size: undefined,
     status: null,
+    tooltipDisabled: false,
   });
 
   const { t } = useI18n();

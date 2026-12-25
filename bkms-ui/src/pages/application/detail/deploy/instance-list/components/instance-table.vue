@@ -652,19 +652,20 @@
               >
                 {{ $t('登录') }}
               </Button>
-              <Button
+              <PermissionButton
                 v-if="!isEnglish"
-                v-bk-tooltips="{
+                :bk-tooltips="{
                   content: $t('未获取到北极星信息，无法调整权重'),
                   disabled: canAdjustInstanceWeight(row),
                 }"
                 :disabled="!canAdjustInstanceWeight(row)"
+                :permission="permission"
                 text
                 theme="primary"
                 @click="emitRowAction('weight', row)"
               >
                 {{ $t('调整权重') }}
-              </Button>
+              </PermissionButton>
               <!-- 不共用 is-show：固定列会再渲染一份单元格，共用状态会同时弹出两个菜单 -->
               <Dropdown
                 placement="bottom-end"
@@ -674,19 +675,21 @@
                 <i class="row-more-trigger bkms-icon bkms-icon-more-fill ml-[-8px]"></i>
                 <template #content>
                   <Dropdown.DropdownMenu>
-                    <Dropdown.DropdownItem
-                      v-bk-tooltips="{
+                    <PermissionButton
+                      :is="DropdownMenuItem"
+                      :bk-tooltips="{
                         content: isFederation
                           ? $t('联邦集群不支持灰度操作')
                           : $t('仅支持实例状态为 Running、Pending 的实例'),
                         disabled: canRowGray(row),
                         placement: 'left',
                       }"
-                      :class="{ 'is-disabled': !canRowGray(row) }"
-                      @click="canRowGray(row) && emitRowAction('gray', row)"
+                      :disabled="!canRowGray(row)"
+                      :permission="permission"
+                      @click="emitRowAction('gray', row)"
                     >
                       {{ $t('灰度') }}
-                    </Dropdown.DropdownItem>
+                    </PermissionButton>
                     <Dropdown.DropdownItem @click="emitRowAction('monitor', row)">
                       {{ $t('监控') }}
                     </Dropdown.DropdownItem>
@@ -702,18 +705,20 @@
                     >
                       WeTERM
                     </Dropdown.DropdownItem>
-                    <Dropdown.DropdownItem
+                    <PermissionButton
+                      :is="DropdownMenuItem"
                       v-if="isEnglish"
-                      v-bk-tooltips="{
+                      :bk-tooltips="{
                         content: $t('未获取到北极星信息，无法调整权重'),
                         disabled: canAdjustInstanceWeight(row),
                         placement: 'left',
                       }"
-                      :class="{ 'is-disabled': !canAdjustInstanceWeight(row) }"
-                      @click="canAdjustInstanceWeight(row) && emitRowAction('weight', row)"
+                      :disabled="!canAdjustInstanceWeight(row)"
+                      :permission="permission"
+                      @click="emitRowAction('weight', row)"
                     >
                       {{ $t('调整权重') }}
-                    </Dropdown.DropdownItem>
+                    </PermissionButton>
                   </Dropdown.DropdownMenu>
                 </template>
               </Dropdown>
@@ -733,6 +738,7 @@
   import { AngleDownLine, Copy, RightShape } from 'bkui-vue/lib/icon';
   import { AppInstanceOutputObj } from '~/@types/v1/instance';
   import { copyText, formatTimeByTimezone } from '~/common/util';
+  import DropdownMenuItem from '~/components/dropdown-menu-item.vue';
   import HoverCopy from '~/components/hover-copy.vue';
   import MiddleEllipsis from '~/components/middle-ellipsis.vue';
   import StatusDotIcon from '~/components/status-dot-icon.vue';
@@ -775,6 +781,7 @@
     InstanceTableMode,
   } from '../types';
   import type { FilterItem } from '~/components/custom-filter.vue';
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface Props {
     /** 外部传入数据（单环境模式），提供后跳过内部 loadInstances */
@@ -789,6 +796,8 @@
     instanceSourceMode?: InstanceListSourceMode;
     isFederation?: boolean;
     mode?: InstanceTableMode;
+    /** 当前目标环境的部署权限状态，控制调整权重/灰度等操作 */
+    permission?: PermissionButtonState;
     selectedEnvName?: string;
     showEnvHeader?: boolean;
     /** 是否显示列筛选头 */
@@ -858,6 +867,7 @@
   const readinessFilterGroups = computed<FilterGroup[]>(() => [
     { field: 'isHealthy', label: window.i18n.t('就绪'), options: props.filterOptions.isHealthy ?? [] },
   ]);
+
   function canRowGray(row: AppInstanceOutputObj) {
     return !props.isFederation && canInstanceGrayDeploy(row);
   }

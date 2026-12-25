@@ -35,6 +35,7 @@ declare module 'vue' {
     DeleteComfirm: typeof import('./components/delete-comfirm.vue')['default']
     DetailItem: typeof import('./components/detail-item.vue')['default']
     DividerHeader: typeof import('./components/divider-header.vue')['default']
+    DropdownMenuItem: typeof import('./components/dropdown-menu-item.vue')['default']
     DynamicInput: typeof import('./components/dynamic-input.vue')['default']
     EditableVariableTable: typeof import('./components/editable-variable-table/index.vue')['default']
     EditBlock: typeof import('./components/edit-block.vue')['default']

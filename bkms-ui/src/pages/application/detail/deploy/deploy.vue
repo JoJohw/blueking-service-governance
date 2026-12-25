@@ -144,6 +144,7 @@
           <ScaleInstance
             :before-open="fetchEffectiveDeploySpec"
             :effective-replicas="effectiveDeploySpec?.replicas"
+            :permission="curEnvButtonPermission"
             @update="fetchEffectiveDeploySpec"
           />
           <Popover

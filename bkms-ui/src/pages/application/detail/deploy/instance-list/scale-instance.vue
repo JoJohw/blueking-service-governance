@@ -17,21 +17,25 @@
 -->
 
 <template>
-  <Button
+  <PermissionButton
     class="ml-[6px] bkms-bg-card"
     :disabled="!!loading"
     :loading="isInitLoading || isSubmitLoading || !!loading"
+    :permission="permission"
     @click="handleOpen"
   >
-    {{ $t('扩缩容') }}
-    <!-- 自动扩缩容 Tag 提示 -->
-    <AutoScaleTag
-      class="ml-[6px] cursor-pointer"
-      :enabled="initialEnabled"
-      :status="gpaStatus"
-      @click.stop="handleScaleTagClick"
-    />
-  </Button>
+    <template #default="{ disabled }">
+      {{ $t('扩缩容') }}
+      <!-- 自动扩缩容 Tag 提示 -->
+      <AutoScaleTag
+        class="ml-[6px] cursor-pointer"
+        :enabled="initialEnabled"
+        :status="gpaStatus"
+        :tooltip-disabled="disabled"
+        @click.stop="handleScaleTagClick(disabled)"
+      />
+    </template>
+  </PermissionButton>
 
   <Sideslider
     v-model:is-show="isShow"
@@ -254,14 +258,15 @@
     </Loading>
 
     <template #footer>
-      <Button
+      <PermissionButton
         class="mr-[10px]"
         :loading="isSubmitLoading"
+        :permission="permission"
         theme="primary"
         @click="handleSubmit"
       >
         {{ $t('确定') }}
-      </Button>
+      </PermissionButton>
       <Button
         :loading="isSubmitLoading"
         @click="handleClose"
@@ -293,6 +298,7 @@
   import ScaleAdvancedSetting from './components/scale-advanced-setting.vue';
 
   import type { GPAConfigOutputObj, GPAMetricInput, GPATimeRangeInput } from '~/@types/v1/gpa';
+  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface MetricFormItem {
     averageUtilization: number;
@@ -312,6 +318,8 @@
     beforeOpen?: () => Promise<void>;
     effectiveReplicas?: number;
     loading?: boolean;
+    /** 当前目标环境的部署权限状态 */
+    permission?: PermissionButtonState;
   }>();
 
   const trpcDeployStore = useTrpcDeployStore();
@@ -623,8 +631,8 @@
   }
 
   // 处理按钮内 Tag 点击，Tag 组件不会稳定冒泡到外层 Button，需要显式复用打开逻辑。
-  function handleScaleTagClick() {
-    if (isInitLoading.value || isSubmitLoading.value || props.loading) return;
+  function handleScaleTagClick(disabled: boolean) {
+    if (disabled || isInitLoading.value || isSubmitLoading.value || props.loading) return;
     handleOpen();
   }
 
