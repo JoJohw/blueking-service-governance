@@ -29,17 +29,11 @@ import { useSpaceRolesStore } from '~/stores/space-roles';
 import { useUserStore } from '~/stores/user';
 
 import type { EnvOutput } from '~/@types/v1/env';
-import type { PermissionKey } from '~/common/permissions';
+import type { PermissionKey, PermissionResult } from '~/common/permissions';
 import type { PermissionRole, RoleTarget } from '~/common/permissions/rules';
 import type { EnvWithSource } from '~/composables/use-env-manager';
 
 export type EnvOperateTarget = EnvOutput & Required<Pick<EnvOutput, 'id' | 'name'>>;
-
-export interface PermissionResult {
-  allowed: boolean;
-  loading: boolean;
-  message: string;
-}
 
 interface DeniedTarget {
   env?: EnvOperateTarget;

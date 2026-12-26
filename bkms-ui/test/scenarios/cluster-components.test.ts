@@ -92,7 +92,11 @@ const oneAddon = [
   },
 ];
 
-function renderPage(addons: unknown[] = [], autoExpandAppType?: string, editPermission?: Record<string, unknown>) {
+function renderPage(
+  addons: unknown[] = [],
+  autoExpandAppType?: string,
+  editPermission?: { allowed: boolean; loading: boolean; message: string },
+) {
   v1Fetch.config.prefix = '/api/bkms/v1/bkms-server';
   mocks.request.mockResolvedValue({ addons });
   mocks.listPortPools.mockResolvedValue({ portPools: [] });
@@ -104,7 +108,7 @@ function renderPage(addons: unknown[] = [], autoExpandAppType?: string, editPerm
       envId: 'env-1',
       hasClusterConfig: true,
       autoExpandAppType,
-      editPermission: editPermission ?? { disabled: false, loading: false, tooltip: '' },
+      editPermission: editPermission ?? { allowed: true, loading: false, message: '' },
     },
     global: { plugins: [pinia, i18nPlugin] },
   });
@@ -200,9 +204,9 @@ describe('集群组件列表（S17）', () => {
 
   it('无 env.edit 权限时组件操作按钮应禁用且不打开侧滑', async () => {
     const { getByText, queryByText } = renderPage(oneAddon, undefined, {
-      disabled: true,
+      allowed: false,
       loading: false,
-      tooltip: '暂无 env-1 环境的编辑权限，请联系空间管理员申请。',
+      message: '暂无 env-1 环境的编辑权限，请联系空间管理员申请。',
     });
     await screen.findByText(/必选组件/);
     await userEvent.click(getByText(/必选组件/));

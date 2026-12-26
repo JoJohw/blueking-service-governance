@@ -189,6 +189,7 @@
     :components-name="currentComponentName"
     :is-update="isUpdateMode"
     :loading="submittingComponentName === currentComponentName"
+    :permission="editPermission"
     @cancel="isShowInstallSideslider = false"
     @confirm="handleConfirmInstall"
   />
@@ -211,7 +212,7 @@
 
   import InstallSideslider from './install-sideslider.vue';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
+  import type { PermissionResult } from '~/common/permissions';
 
   // 应用类型分组中的组件项
   interface AddonItem {
@@ -231,7 +232,7 @@
 
   interface Props {
     autoExpandAppType?: string;
-    editPermission: PermissionButtonState;
+    editPermission: PermissionResult;
     envId: string;
     hasClusterConfig?: boolean;
   }
@@ -518,7 +519,6 @@
 
   // 确认安装/更新组件
   async function handleConfirmInstall(data: Record<string, unknown>) {
-    if (props.editPermission?.disabled) return;
     if (!props.envId || !currentComponentName.value) return;
 
     submittingComponentName.value = currentComponentName.value;
@@ -555,7 +555,6 @@
 
   // 安装组件
   function handleInstall(addon: ClusterAddonInfoOutput) {
-    if (props.editPermission?.disabled) return;
     currentComponentName.value = addon?.name || '';
     currentAddon.value = addon;
     isUpdateMode.value = false;
@@ -564,7 +563,6 @@
 
   // 卸载组件
   function handleUninstall(addon: ClusterAddonInfoOutput) {
-    if (props.editPermission?.disabled) return;
     InfoBox({
       type: 'warning',
       title: t('确认卸载'),
@@ -595,7 +593,6 @@
 
   // 更新组件
   function handleUpgrade(addon: ClusterAddonInfoOutput) {
-    if (props.editPermission?.disabled) return;
     currentComponentName.value = addon?.name || '';
     currentAddon.value = addon;
     isUpdateMode.value = true;

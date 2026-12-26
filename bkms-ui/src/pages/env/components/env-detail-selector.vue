@@ -122,12 +122,10 @@
         </div>
       </div>
       <div class="grid grid-cols-2 h-[40px] -mx-[8px] mt-[8px] border-t border-t-bkms-neutral-5">
-        <div
-          v-bk-tooltips="createTooltip"
-          :class="[
-            'flex h-full items-center justify-center gap-[6px] text-[12px] bkms-text-body',
-            createDisabled ? 'cursor-not-allowed bkms-text-disabled' : 'cursor-pointer hover:bg-bkms-neutral-6',
-          ]"
+        <PermissionButton
+          class="env-create-btn flex h-full items-center justify-center text-[12px] bkms-text-body !rounded-bkms-none"
+          :permission="createPermission"
+          text
           @click="handleCreate"
         >
           <Plus
@@ -135,7 +133,7 @@
             width="16px"
           />
           <span>{{ $t('新建环境') }}</span>
-        </div>
+        </PermissionButton>
         <div
           class="flex h-full items-center justify-center gap-[6px] text-[12px] bkms-text-body cursor-pointer hover:bg-bkms-neutral-6"
           @click="handleBack"
@@ -157,7 +155,7 @@
   import { envTypeAvatarColorMap, envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
 
   import type { EnvOutput } from '~/@types/v1/env';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
+  import type { PermissionResult } from '~/common/permissions';
 
   interface Emits {
     (e: 'back'): void;
@@ -167,7 +165,7 @@
   }
 
   interface Props {
-    createPermission?: PermissionButtonState;
+    createPermission?: PermissionResult;
     currentEnvName?: string;
     currentEnvType?: string;
     envList: EnvOutput[];
@@ -183,11 +181,6 @@
   });
   const emits = defineEmits<Emits>();
   const { t } = useI18n();
-  const createDisabled = computed(() => Boolean(props.createPermission?.disabled || props.createPermission?.loading));
-  const createTooltip = computed(() => ({
-    content: props.createPermission?.disabled ? props.createPermission.tooltip || '' : '',
-    disabled: !props.createPermission?.disabled || !props.createPermission.tooltip,
-  }));
 
   const popoverRef = ref<InstanceType<typeof Popover> | null>(null);
   const searchInputRef = ref<InstanceType<typeof Input> | null>(null);
@@ -235,7 +228,6 @@
   }
 
   function handleCreate() {
-    if (createDisabled.value) return;
     popoverRef.value?.hide();
     emits('create');
   }
@@ -281,6 +273,22 @@
   :deep(.bk-popover-reference) {
     display: block;
     height: 100%;
+  }
+
+  :deep(.env-create-btn) {
+    /* Button 内部用 .bk-button-text 包裹插槽，gap 需打在内层才能对齐原 div 的 6px 间距 */
+    .bk-button-text {
+      gap: 6px;
+    }
+
+    /* 对齐原 div 的 hover 背景与禁用文字色，避免禁用态 hover 仍高亮 */
+    &:not(.is-disabled):hover {
+      background-color: var(--bkms-neutral-6);
+    }
+
+    &.is-disabled {
+      color: var(--bkms-text-disabled);
+    }
   }
 </style>
 

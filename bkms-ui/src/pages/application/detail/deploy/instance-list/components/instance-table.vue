@@ -780,8 +780,8 @@
     InstanceSelectionChangePayload,
     InstanceTableMode,
   } from '../types';
+  import type { PermissionResult } from '~/common/permissions';
   import type { FilterItem } from '~/components/custom-filter.vue';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface Props {
     /** 外部传入数据（单环境模式），提供后跳过内部 loadInstances */
@@ -797,7 +797,7 @@
     isFederation?: boolean;
     mode?: InstanceTableMode;
     /** 当前目标环境的部署权限状态，控制调整权重/灰度等操作 */
-    permission?: PermissionButtonState;
+    permission?: PermissionResult;
     selectedEnvName?: string;
     showEnvHeader?: boolean;
     /** 是否显示列筛选头 */

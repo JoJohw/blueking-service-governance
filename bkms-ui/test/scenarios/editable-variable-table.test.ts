@@ -121,7 +121,7 @@ describe('环境变量表格：行内编辑与删除确认', () => {
   });
 
   it('行操作权限禁用时，编辑与删除按钮应禁用且不能进入编辑态', async () => {
-    await renderTable({}, { disabled: true, loading: false, tooltip: '暂无 env 环境的编辑权限' });
+    await renderTable({}, { allowed: false, loading: false, message: '暂无 env 环境的编辑权限' });
     await waitFor(() => expect(screen.getByText('APP_NAME')).toBeInTheDocument());
     const editButton = screen.getByRole('button', { name: '编辑' }) as HTMLButtonElement;
     const deleteButton = screen.getByRole('button', { name: '删除' }) as HTMLButtonElement;

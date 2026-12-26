@@ -71,7 +71,11 @@ describe('实例批量操作：管理命令能力', () => {
   it('无部署权限时管理命令应置灰且不触发操作', async () => {
     state.runtime = { type: 'bkmsApp', framework: 'taf', mods: { adminCommand: { supported: true } } };
     const wrapper = mountToolbar({
-      permission: { disabled: true, tooltip: '你暂无将该应用部署到「prod」的权限，请联系空间管理员申请。' },
+      permission: {
+        allowed: false,
+        loading: false,
+        message: '你暂无将该应用部署到「prod」的权限，请联系空间管理员申请。',
+      },
     });
     const button = wrapper.findAll('button').find(item => item.text() === '管理命令');
     expect(button?.attributes('disabled')).toBeDefined();

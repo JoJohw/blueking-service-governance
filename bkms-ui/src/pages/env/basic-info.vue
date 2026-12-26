@@ -166,7 +166,7 @@
                 </Tag>
                 <PermissionButton
                   class="ml-auto shrink-0"
-                  :permission="editButtonPermission"
+                  :permission="editPermission"
                   @click="handleBasicInfoEdit"
                 >
                   {{ $t('编辑') }}
@@ -468,7 +468,7 @@
         <div class="px-[16px] py-[16px] bkms-bg-card">
           <ClusterComponents
             :auto-expand-app-type="focusedAppType"
-            :edit-permission="editButtonPermission"
+            :edit-permission="editPermission"
             :env-id="envId"
             :has-cluster-config="hasClusterConfig"
           />
@@ -478,7 +478,7 @@
       <div class="flex items-center gap-[12px] mt-[8px]">
         <PermissionButton
           class="shrink-0"
-          :permission="deleteButtonPermission"
+          :permission="deletePermission"
           theme="danger"
           @click="handleDeleteEnv"
         >
@@ -532,8 +532,6 @@
   import DeployedAppsWarning from './components/project-selector/deployed-apps-warning.vue';
   import ProjectSelector from './components/project-selector/project-selector.vue';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-
   const props = defineProps<{
     env?: string;
     workspace?: string;
@@ -562,16 +560,6 @@
   const { getEnvPermission } = useSpaceRolePermission();
   const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envData.value));
   const deletePermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_DELETE, envData.value));
-  const editButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !editPermission.value.allowed,
-    loading: editPermission.value.loading,
-    tooltip: editPermission.value.message,
-  }));
-  const deleteButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !deletePermission.value.allowed,
-    loading: deletePermission.value.loading,
-    tooltip: deletePermission.value.message,
-  }));
 
   // 基础信息-相关逻辑
   const basicInfoFormRef = ref<InstanceType<typeof Form> | null>(null);
@@ -621,7 +609,6 @@
 
   // 基础信息编辑模式
   function handleBasicInfoEdit() {
-    if (!editPermission.value.allowed) return;
     formData.value.displayName = envData.value.displayName;
     formData.value.type = envData.value.type;
     isBasicInfoEditing.value = true;
@@ -635,7 +622,6 @@
   const showDeployedWarning = ref(false);
   const deleteEnvActionRef = ref<InstanceType<typeof DeleteEnvAction>>();
   function handleDeleteEnv() {
-    if (!deletePermission.value.allowed) return;
     deleteEnvActionRef.value?.show(envData.value);
   }
   const warningDeployedApps = ref<EnvAppDeployStatusOutput[]>([]);

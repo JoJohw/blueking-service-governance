@@ -443,7 +443,7 @@
 
         <div class="flex items-center gap-[12px] mt-[8px]">
           <PermissionButton
-            :permission="deleteButtonPermission"
+            :permission="deletePermission"
             theme="danger"
             @click="handleOpenDeleteDialog"
           >
@@ -498,20 +498,12 @@
   import { createBuilderData, getBuilderType } from './build-config';
   import EditBuilderConfig from './edit-builder-config.vue';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-
   const { t } = useI18n();
   const appDetailStore = useAppDetail();
   const sourceProviders = useSourceProvidersStore();
   const { getAppPermission } = useSpaceRolePermission();
   const deletePermission = computed(() => getAppPermission(PERMISSION_KEY.APP_DELETE, '删除该应用'));
-  const deleteButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !deletePermission.value.allowed,
-    loading: deletePermission.value.loading,
-    tooltip: deletePermission.value.message,
-  }));
   function handleOpenDeleteDialog() {
-    if (!deletePermission.value.allowed) return;
     showDeleteDialog.value = true;
   }
 

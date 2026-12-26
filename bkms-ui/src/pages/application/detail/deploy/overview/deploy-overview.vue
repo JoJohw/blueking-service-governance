@@ -86,7 +86,7 @@
           <PermissionButton
             v-if="canAddDeploy"
             class="bkms-bg-card"
-            :permission="deployButtonPermission"
+            :permission="overviewDeployPermission"
             @click="emit('create-feature-env')"
           >
             <Plus
@@ -97,7 +97,7 @@
           </PermissionButton>
           <PermissionButton
             v-if="canAddDeploy"
-            :permission="deployButtonPermission"
+            :permission="overviewDeployPermission"
             theme="primary"
             @click="handleOverviewDeploy"
           >
@@ -398,7 +398,6 @@
   import { useDeployOverviewPolling } from './use-deploy-overview-polling';
 
   import type { AppDeployedEnvOutputObj } from '~/@types/v1/app';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   const emit = defineEmits<{
     'create-feature-env': [];
@@ -415,15 +414,8 @@
   const tableContentRef = ref<HTMLElement | null>(null);
   const canAddDeploy = computed(() => isAppModelAppType(appDetailStore.appType));
   const overviewDeployPermission = computed(() => getDeployPermission());
-  const deployButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !overviewDeployPermission.value.allowed,
-    loading: overviewDeployPermission.value.loading,
-    tooltip: overviewDeployPermission.value.message,
-  }));
 
-  /** 未完成权限判定前不打开部署侧栏 */
   function handleOverviewDeploy() {
-    if (!overviewDeployPermission.value.allowed) return;
     emit('deploy', deployTargets.value);
   }
 

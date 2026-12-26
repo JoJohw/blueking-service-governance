@@ -348,7 +348,7 @@ describe('实例列表：WeTerm 入口', () => {
 describe('实例列表：部署权限控制行操作', () => {
   it('无部署权限时行内调整权重与灰度不可用', async () => {
     const { emitted } = await renderTable([{ id: 'pod-running', polarisInfos: [{}], status: 'Running' }], {
-      permission: { disabled: true, tooltip: '你暂无部署权限' },
+      permission: { allowed: false, loading: false, message: '你暂无部署权限' },
     });
 
     const weightButton = screen.getByText('调整权重').closest('button');
@@ -363,7 +363,7 @@ describe('实例列表：部署权限控制行操作', () => {
 
   it('有部署权限时行内调整权重仍可触发', async () => {
     const { emitted } = await renderTable([{ id: 'pod-running', polarisInfos: [{}], status: 'Running' }], {
-      permission: { disabled: false, tooltip: '' },
+      permission: { allowed: true, loading: false, message: '' },
     });
 
     await fireEvent.click(screen.getByText('调整权重'));

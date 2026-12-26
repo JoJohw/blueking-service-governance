@@ -296,7 +296,7 @@
         </BkmsContent>
         <div class="flex items-center gap-[12px] mt-[8px]">
           <PermissionButton
-            :permission="deleteButtonPermission"
+            :permission="deletePermission"
             theme="danger"
             @click="handleOpenDeleteDialog"
           >
@@ -353,19 +353,11 @@
   import HelmBuildConfigSideslider from './helm-build-config.vue';
   import HelmSourceConfigSideslider from './helm-source-config.vue';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-
   const { t } = useI18n();
   const appDetailStore = useAppDetail();
   const { getAppPermission } = useSpaceRolePermission();
   const deletePermission = computed(() => getAppPermission(PERMISSION_KEY.APP_DELETE, '删除该应用'));
-  const deleteButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !deletePermission.value.allowed,
-    loading: deletePermission.value.loading,
-    tooltip: deletePermission.value.message,
-  }));
   function handleOpenDeleteDialog() {
-    if (!deletePermission.value.allowed) return;
     showDeleteDialog.value = true;
   }
 

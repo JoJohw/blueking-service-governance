@@ -24,7 +24,7 @@
       <PermissionButton
         class="bkms-bg-card"
         outline
-        :permission="switchPermission"
+        :permission="editPermission"
         @click="handleOpenSwitchApm"
       >
         {{ $t('切换 APM 实例') }}
@@ -184,8 +184,6 @@
   import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useSpaceStore } from '~/stores/space';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-
   // 特殊值：表示"新建 APM"
   const CREATE_NEW_APM_ID = -1;
   // APM 分组排序
@@ -205,11 +203,6 @@
   const spaceStore = useSpaceStore();
   const { getEnvPermission } = useSpaceRolePermission();
   const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, props.data));
-  const switchPermission = computed<PermissionButtonState>(() => ({
-    disabled: !editPermission.value.allowed,
-    loading: editPermission.value.loading,
-    tooltip: editPermission.value.message,
-  }));
 
   const apmList = ref<ApmOutput[]>([]);
   const apmListLoading = ref(false);
@@ -344,7 +337,6 @@
 
   // 打开切换 APM 弹窗
   function handleOpenSwitchApm() {
-    if (!editPermission.value.allowed) return;
     formData.value.targetApmID = undefined;
     formData.value.confirmName = '';
     switchApmDialogVisible.value = true;

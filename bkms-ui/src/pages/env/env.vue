@@ -39,7 +39,7 @@
       <template #left>
         <div class="flex items-center gap-[8px]">
           <PermissionButton
-            :permission="createEnvButtonPermission"
+            :permission="createEnvPermission"
             theme="primary"
             @click="isShowCreateEnv = true"
           >
@@ -311,7 +311,6 @@
 
   import type { VxeTableDefines } from '@blueking/vxe-table';
   import type { FilterItem } from '~/components/custom-filter.vue';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface IProps {
     space: string;
@@ -592,10 +591,7 @@
   // 是否展示新建环境
   const isShowCreateEnv = ref(false);
   const { getCreateEnvPermission } = useSpaceRolePermission();
-  const createEnvButtonPermission = computed<PermissionButtonState>(() => {
-    const permission = getCreateEnvPermission();
-    return { disabled: !permission.allowed, loading: permission.loading, tooltip: permission.message };
-  });
+  const createEnvPermission = computed(() => getCreateEnvPermission());
 
   function clampPage() {
     pagination.value.current = Math.max(

@@ -63,7 +63,8 @@
               disabled: !isUpdateButtonDisabled,
             }"
             :disabled="isUpdateButtonDisabled"
-            :permission="curEnvButtonPermission"
+            :ignore-permission="ignoreEnvPermission"
+            :permission="curEnvPermission"
             theme="primary"
             @click="handleShowDeployDialog('Recreate')"
           >
@@ -83,11 +84,12 @@
               <PermissionButton
                 :class="[
                   'w-full !h-auto justify-start px-[12px] py-[6px]',
-                  curEnvButtonPermission.disabled || curEnvButtonPermission.loading
+                  !curEnvPermission.allowed || curEnvPermission.loading
                     ? 'cursor-not-allowed bkms-text-disabled'
                     : 'cursor-pointer hover:bg-bkms-neutral-6 hover:bkms-text-brand',
                 ]"
-                :permission="curEnvButtonPermission"
+                :ignore-permission="ignoreEnvPermission"
+                :permission="curEnvPermission"
                 text
                 @click="handleRemoveDeploy"
               >
@@ -118,7 +120,8 @@
               :bk-tooltips="{ content: currentEnvDeployDisabledReason, disabled: !currentEnvDeployDisabledReason }"
               class="mt-[8px]"
               :disabled="!curEnv || !!currentEnvDeployDisabledReason"
-              :permission="curEnvButtonPermission"
+              :ignore-permission="ignoreEnvPermission"
+              :permission="curEnvPermission"
               theme="primary"
               @click="handleShowDeployDialog('RollingUpdate')"
             >
@@ -147,7 +150,8 @@
           <PermissionButton
             :bk-tooltips="{ content: currentEnvDeployDisabledReason, disabled: !currentEnvDeployDisabledReason }"
             :disabled="!curEnv || !!currentEnvDeployDisabledReason"
-            :permission="curEnvButtonPermission"
+            :ignore-permission="ignoreEnvPermission"
+            :permission="curEnvPermission"
             theme="primary"
             @click="handleShowDeployDialog('RollingUpdate')"
           >
@@ -267,12 +271,7 @@
     const env = curEnvItem.value;
     return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
   });
-  const curEnvButtonPermission = computed(() => ({
-    loading: curEnvPermission.value.loading,
-    disabled: !curEnvPermission.value.allowed,
-    tooltip: curEnvPermission.value.message,
-    ignorePermission: !curEnv.value || !curEnvItem.value?.name,
-  }));
+  const ignoreEnvPermission = computed(() => !curEnv.value || !curEnvItem.value?.name);
 
   const isUpdateButtonDisabled = computed(() => {
     if (currentEnvDeployDisabledReason.value || !curEnv.value) return true;

@@ -75,11 +75,7 @@
           class="mr-[8px]"
           :disabled="!currentEnvName || formData.confirmName !== currentEnvName"
           :loading="confirmLoading"
-          :permission="{
-            loading: permission.loading,
-            disabled: !permission.allowed,
-            tooltip: permission.message,
-          }"
+          :permission="permission"
           theme="danger"
           @click="handleRemoveDeploy"
         >

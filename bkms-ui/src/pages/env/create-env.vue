@@ -212,7 +212,7 @@
         <Form.FormItem>
           <PermissionButton
             :loading="isLoading"
-            :permission="confirmPermission"
+            :permission="createPermission"
             theme="primary"
             @click="handleConfirm"
           >
@@ -254,8 +254,6 @@
 
   import EnvCategoryDescription from './components/env-category-description.vue';
   import ProjectSelector from './components/project-selector/project-selector.vue';
-
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface ClusterInfo {
     clusterID: string;
@@ -353,11 +351,6 @@
     return getCreateEnvPermission(envType).message;
   }
   const createPermission = computed(() => getCreateEnvPermission(formData.value.type || undefined));
-  const confirmPermission = computed<PermissionButtonState>(() => ({
-    disabled: !createPermission.value.allowed,
-    loading: createPermission.value.loading,
-    tooltip: createPermission.value.message,
-  }));
   const rules = ref({
     name: [
       {
@@ -410,7 +403,6 @@
 
   // 确认创建环境
   const handleConfirm = async () => {
-    if (!createPermission.value.allowed) return;
     const isValid = await formRef.value?.validate().catch(() => false);
     if (!isValid) return;
     isLoading.value = true;
