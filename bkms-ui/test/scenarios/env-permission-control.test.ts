@@ -93,6 +93,8 @@ const mocks = vi.hoisted(() => ({
   getEnvApm: vi.fn(),
   getServiceName: vi.fn(),
   getApmWorkspace: vi.fn(),
+  refreshWorkspaceList: vi.fn(),
+  updateCurrentSpace: vi.fn(),
   appDetail: { appID: 'app-a', appDetail: { workspaceID: 'ws-1', framework: 'trpc' } },
   trpcEnv: { id: 'env-test', name: 'test', type: 'test' },
 }));
@@ -216,7 +218,13 @@ vi.mock('~/api/modules/bkmsserver', () => ({
   ApiServerService: { GetApmServiceName: mocks.getServiceName, GetWorkspace: mocks.getApmWorkspace },
 }));
 
-vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
+vi.mock('~/stores/space', () => ({
+  useSpaceStore: () => ({
+    currentSpace: 'ws-1',
+    refreshWorkspaceList: mocks.refreshWorkspaceList,
+    updateCurrentSpace: mocks.updateCurrentSpace,
+  }),
+}));
 vi.mock('~/stores/user', () => ({ useUserStore: () => ({ currentUsername: 'alice' }) }));
 vi.mock('~/stores/app-detail', () => ({ useAppDetail: () => mocks.appDetail }));
 vi.mock('~/stores/deploy-env', () => ({
@@ -448,6 +456,7 @@ beforeEach(() => {
   });
   mocks.message.mockResolvedValue(undefined);
   mocks.getWorkspace.mockResolvedValue({ currentUserIsSpaceAdmin: true });
+  mocks.refreshWorkspaceList.mockResolvedValue([{ id: 'ws-1' }]);
   mocks.listApps.mockResolvedValue([]);
   mocks.listEnvs.mockResolvedValue([]);
   mocks.listAppEnvs.mockResolvedValue([]);
@@ -574,7 +583,7 @@ describe('成员管理：角色与权限', () => {
     expect(state.memberListLoading).toBe(false);
   });
 
-  it('成员表删除当前登录用户自己时，应直接回首页且不再抛出 changed 事件', async () => {
+  it('成员表删除成员后应抛出 member-removed 事件交由父级处理', async () => {
     setRoles([role({ roleCode: 'custom-1', members: ['alice'], name: '角色1' })]);
     const wrapper = mount(MemberTable, {
       props: {
@@ -606,11 +615,10 @@ describe('成员管理：角色与权限', () => {
       { validateCode: false },
     );
     expect(mocks.message).toHaveBeenCalledWith({ message: '删除成功', theme: 'success' });
-    expect(mocks.replace).toHaveBeenCalledWith({ name: 'home' });
-    expect(wrapper.emitted('changed')).toBeUndefined();
+    expect(wrapper.emitted('member-removed')).toEqual([['alice']]);
   });
 
-  it('成员表删除其他成员后应抛出 changed 事件交由父级统一刷新', async () => {
+  it('成员表删除其他成员后应抛出 member-removed 事件交由父级统一刷新', async () => {
     setRoles([role({ roleCode: 'custom-1', members: ['bob'], name: '角色1' })]);
     const wrapper = mount(MemberTable, {
       props: {
@@ -638,10 +646,11 @@ describe('成员管理：角色与权限', () => {
     await flushPromises();
 
     expect(mocks.replace).not.toHaveBeenCalled();
-    expect(wrapper.emitted('changed')).toHaveLength(1);
+    expect(wrapper.emitted('member-removed')).toEqual([['bob']]);
   });
 
-  it('成员视角删除当前登录用户自己时，应回首页且不再刷新角色、成员与空间详情', async () => {
+  it('成员视角删除当前登录用户自己后失去空间访问权限时，应回首页且不再刷新角色、成员与空间详情', async () => {
+    mocks.refreshWorkspaceList.mockResolvedValue([]);
     const wrapper = mount(MemberIndex, { global: globalConfig() });
     await flushPromises();
     const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
@@ -655,6 +664,8 @@ describe('成员管理：角色与权限', () => {
     await flushPromises();
 
     expect(mocks.message).toHaveBeenCalledWith({ message: '删除成功', theme: 'success' });
+    expect(mocks.refreshWorkspaceList).toHaveBeenCalledTimes(1);
+    expect(mocks.updateCurrentSpace).toHaveBeenCalledWith('');
     expect(mocks.replace).toHaveBeenCalledWith({ name: 'home' });
     expect(mocks.listWorkspaceUsers.mock.calls.length).toBe(listUsersCalls);
     expect(mocks.listWorkspaceRoles.mock.calls.length).toBe(listRolesCalls);
@@ -2013,7 +2024,7 @@ describe('成员管理：按成员', () => {
     });
     expect(mocks.removeWorkspaceUser).not.toHaveBeenCalled();
     expect(mocks.message).toHaveBeenCalledWith({ message: '删除成功', theme: 'success' });
-    expect(wrapper.emitted('changed')).toHaveLength(1);
+    expect(wrapper.emitted('member-removed')).toEqual([['alice']]);
   });
 
   it('当退出成员多个角色中的一个时，应提示其他角色不受影响且保留其余角色', async () => {
