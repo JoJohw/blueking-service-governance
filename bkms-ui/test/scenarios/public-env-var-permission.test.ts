@@ -109,8 +109,8 @@ describe('公共环境变量：空间编辑权限控制', () => {
       expect(button?.attributes('data-tooltip')).toBe('你暂无编辑空间的权限，请联系空间管理员申请。');
     });
 
-    (state.handleCreate as () => void)();
-    (state.handleOpenImport as () => void)();
+    await buttonByText(wrapper, '新增环境变量')!.trigger('click');
+    await buttonByText(wrapper, '导入')!.trigger('click');
     await flushPromises();
     expect(state.isShowFormDialog).toBe(false);
     expect(state.showImportSlider).toBe(false);

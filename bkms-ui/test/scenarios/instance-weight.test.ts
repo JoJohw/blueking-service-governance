@@ -218,7 +218,7 @@ describe('实例批量调整权重', () => {
         canAdjustWeight: true,
         canGrayDeploy: true,
         isAllInstancesSelected: false,
-        permission: { disabled: true, tooltip: '你暂无部署权限' },
+        permission: { allowed: false, loading: false, message: '你暂无部署权限' },
         selectedCount: 2,
       },
       global,

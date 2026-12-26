@@ -33,7 +33,7 @@
       <div class="flex items-center justify-between flex-wrap">
         <div class="flex items-center gap-[8px]">
           <PermissionButton
-            :permission="actionPermission"
+            :permission="spaceEditPermission"
             theme="primary"
             @click="handleCreate"
           >
@@ -44,7 +44,7 @@
             {{ $t('新增环境变量') }}
           </PermissionButton>
           <PermissionButton
-            :permission="actionPermission"
+            :permission="spaceEditPermission"
             @click="handleOpenImport"
           >
             <i class="bkms-icon bkms-icon-daoru mr-[6px] bkms-text-secondary"></i>
@@ -52,7 +52,7 @@
           </PermissionButton>
           <PermissionButton
             :loading="isExporting"
-            :permission="actionPermission"
+            :permission="spaceEditPermission"
             @click="handleExport"
           >
             <i class="bkms-icon bkms-icon-daochu mr-[6px] bkms-text-secondary"></i>
@@ -208,7 +208,7 @@
             </template>
             <template v-else>
               <PermissionButton
-                :permission="actionPermission"
+                :permission="spaceEditPermission"
                 text
                 theme="primary"
                 @click="handleEdit(row)"
@@ -216,7 +216,7 @@
               >
               <PermissionButton
                 class="ml-[16px]"
-                :permission="actionPermission"
+                :permission="spaceEditPermission"
                 text
                 theme="primary"
                 @click="handleDelete(row)"
@@ -290,7 +290,6 @@
     ExportPublicScopedEnvVarsRequest,
     ScopedEnvVarOutputObj,
   } from '~/@types/v1/envvars';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
 
   interface Emits {
     (e: 'update:visible', value: boolean): void;
@@ -315,11 +314,6 @@
   });
   const { getSpacePermission } = useSpaceRolePermission();
   const spaceEditPermission = computed(() => getSpacePermission(PERMISSION_KEY.SPACE_EDIT));
-  const actionPermission = computed<PermissionButtonState>(() => ({
-    disabled: !spaceEditPermission.value.allowed,
-    loading: spaceEditPermission.value.loading,
-    tooltip: spaceEditPermission.value.message,
-  }));
 
   const publicEnvVarTableRef = ref();
   const list = ref<ScopedEnvVarOutputObj[]>([]);
@@ -472,14 +466,12 @@
 
   /** 新增 */
   function handleCreate() {
-    if (!spaceEditPermission.value.allowed) return;
     editingVar.value = null;
     isShowFormDialog.value = true;
   }
 
   /** 删除 */
   function handleDelete(row: ScopedEnvVarOutputObj) {
-    if (!spaceEditPermission.value.allowed) return;
     deletingVar.value = row;
     isShowDeleteDialog.value = true;
   }
@@ -492,14 +484,12 @@
 
   /** 编辑 */
   function handleEdit(row: ScopedEnvVarOutputObj) {
-    if (!spaceEditPermission.value.allowed) return;
     editingVar.value = row;
     isShowFormDialog.value = true;
   }
 
   /** 导出工作空间的全部公共环境变量 */
   function handleExport() {
-    if (!spaceEditPermission.value.allowed) return;
     if (!props.space) return;
     return exportFile({
       request: () =>
@@ -565,7 +555,6 @@
   }
 
   function handleOpenImport() {
-    if (!spaceEditPermission.value.allowed) return;
     showImportSlider.value = true;
   }
 

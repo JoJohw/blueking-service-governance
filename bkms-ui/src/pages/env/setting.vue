@@ -49,7 +49,7 @@
         <div class="mb-[16px] flex flex-wrap gap-[12px] justify-between">
           <div class="flex gap-[8px]">
             <PermissionButton
-              :permission="envEditButtonPermission"
+              :permission="envEditPermission"
               theme="primary"
               @click="handleAddVariable"
             >
@@ -61,7 +61,7 @@
             </PermissionButton>
             <PermissionButton
               class="bkms-bg-card"
-              :permission="envEditButtonPermission"
+              :permission="envEditPermission"
               @click="handleOpenImport"
             >
               <i class="bkms-icon bkms-icon-daoru mr-[6px] bkms-text-secondary"></i>
@@ -70,7 +70,7 @@
             <PermissionButton
               class="bkms-bg-card"
               :loading="isExporting"
-              :permission="envEditButtonPermission"
+              :permission="envEditPermission"
               @click="handleExport"
             >
               <i class="bkms-icon bkms-icon-daochu mr-[6px] bkms-text-secondary"></i>
@@ -101,7 +101,7 @@
         <!-- 变量管理-可编辑 -->
         <EditableVariableTable
           ref="editableTableRef"
-          :action-permission="envEditButtonPermission"
+          :action-permission="envEditPermission"
           :create-row="handleAddItem"
           :disable-key-edit="true"
           :list="filteredList"
@@ -161,8 +161,7 @@
   import PublicEnvVarsSideslider from './public-env-vars/public-env-vars-sideslider.vue';
 
   import type { DownloadSingleEnvVarTemplateRequest, ExportEnvScopedEnvVarsRequest } from '~/@types/v1/envvars';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-  import type { PermissionResult } from '~/composables/use-space-role-permission';
+  import type { PermissionResult } from '~/common/permissions';
 
   interface EnvVarTarget {
     displayName: string;
@@ -220,11 +219,6 @@
     }
     return getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetailStore.currentEnv);
   });
-  const envEditButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !envEditPermission.value.allowed,
-    loading: envEditPermission.value.loading,
-    tooltip: envEditPermission.value.message,
-  }));
 
   /** 搜索配置 */
   const searchKeys = ref<IInputKey[]>([
@@ -273,7 +267,6 @@
 
   // 新增
   function handleAddItem(item: EnvVariableConfig) {
-    if (!envEditPermission.value.allowed) return;
     return handleEnvVarOperation(
       () =>
         EnvvarsService.createScopedEnvVar({
@@ -291,13 +284,11 @@
 
   // 添加变量
   function handleAddVariable() {
-    if (!envEditPermission.value.allowed) return;
     editableTableRef.value?.addVariable();
   }
 
   // 删除
   function handleDeleteItem(item: EnvVariableConfig) {
-    if (!envEditPermission.value.allowed) return;
     const scopedEnvVarID = scopedEnvVarIdMap.value.get(item.key);
     if (!scopedEnvVarID || !workspace.value) return;
     handleEnvVarOperation(
@@ -318,7 +309,6 @@
 
   // 编辑 - 当前版本 key 不可修改
   function handleEditItem(newItem: EnvVariableConfig, originalItem: EnvVariableConfig) {
-    if (!envEditPermission.value.allowed) return;
     const scopedEnvVarID = scopedEnvVarIdMap.value.get(originalItem.key);
     if (!scopedEnvVarID || !workspace.value) return;
 
@@ -358,7 +348,6 @@
 
   // 环境变量导出
   function handleExport() {
-    if (!envEditPermission.value.allowed) return;
     if (!env.value) return;
     return exportFile({
       request: () =>
@@ -375,7 +364,6 @@
   }
 
   function handleOpenImport() {
-    if (!envEditPermission.value.allowed) return;
     showImportSlider.value = true;
   }
 

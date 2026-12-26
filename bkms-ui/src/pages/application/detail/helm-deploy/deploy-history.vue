@@ -121,12 +121,8 @@
             >
               <PermissionButton
                 :disabled="!row.values || isLatestVersion(rowIndex)"
-                :permission="{
-                  loading: permission.loading,
-                  disabled: !permission.allowed,
-                  tooltip: permission.message,
-                  ignorePermission: !envName,
-                }"
+                :ignore-permission="!envName"
+                :permission="permission"
                 text
                 theme="primary"
                 @click.stop="showPreviewRollback(row)"

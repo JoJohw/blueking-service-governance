@@ -21,10 +21,9 @@ import { describe, expect, it } from 'vitest';
 import PermissionButton from '~/components/permission-button.vue';
 
 interface PermissionState {
-  disabled?: boolean;
-  ignorePermission?: boolean;
-  loading?: boolean;
-  tooltip?: string;
+  allowed: boolean;
+  loading: boolean;
+  message: string;
 }
 
 function createTooltipsDirective() {
@@ -46,9 +45,9 @@ function createTooltipsDirective() {
 
 function makePermission(partial: Partial<PermissionState> = {}): PermissionState {
   return {
-    disabled: false,
+    allowed: true,
     loading: false,
-    tooltip: '',
+    message: '',
     ...partial,
   };
 }
@@ -89,7 +88,7 @@ describe('PermissionButton', () => {
 
   it('disables the button, shows permission tooltip and blocks click when permission disabled', async () => {
     const { wrapper } = renderButton({
-      permission: makePermission({ disabled: true, tooltip: '暂无部署权限' }),
+      permission: makePermission({ allowed: false, message: '暂无部署权限' }),
     });
     const button = wrapper.find('button');
 
@@ -102,18 +101,18 @@ describe('PermissionButton', () => {
 
   it('updates fallback tooltip when permission changes', async () => {
     const { wrapper } = renderButton({
-      permission: makePermission({ disabled: true, tooltip: '暂无部署权限' }),
+      permission: makePermission({ allowed: false, message: '暂无部署权限' }),
     });
     expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });
 
-    await wrapper.setProps({ permission: makePermission({ disabled: true, tooltip: '空间角色已变更' }) });
+    await wrapper.setProps({ permission: makePermission({ allowed: false, message: '空间角色已变更' }) });
     expect(tooltipOf(wrapper)).toEqual({ content: '空间角色已变更', disabled: false });
   });
 
   it('does not show permission tooltip when disabled only by page condition and permission allowed', () => {
     const { wrapper } = renderButton({
       disabled: true,
-      permission: makePermission({ disabled: false, tooltip: '暂无部署权限' }),
+      permission: makePermission({ allowed: true, message: '暂无部署权限' }),
     });
 
     expect(wrapper.find('button').attributes('disabled')).toBeDefined();
@@ -127,7 +126,7 @@ describe('PermissionButton', () => {
     expect(pageLoading.wrapper.emitted('click')).toBeUndefined();
 
     const permissionLoading = renderButton({
-      permission: makePermission({ disabled: false, loading: true }),
+      permission: makePermission({ allowed: true, loading: true }),
     });
     expect(permissionLoading.wrapper.find('.bk-button-loading').exists()).toBe(true);
     expect(permissionLoading.wrapper.find('button').attributes('disabled')).toBeUndefined();
@@ -146,9 +145,10 @@ describe('PermissionButton', () => {
     expect(wrapper.emitted('click')).toHaveLength(1);
   });
 
-  it('ignores permission when permission.ignorePermission is true', async () => {
+  it('ignores permission when ignorePermission is true', async () => {
     const { wrapper } = renderButton({
-      permission: makePermission({ disabled: true, ignorePermission: true, loading: true, tooltip: '暂无部署权限' }),
+      ignorePermission: true,
+      permission: makePermission({ allowed: false, loading: true, message: '暂无部署权限' }),
     });
     const button = wrapper.find('button');
 
@@ -175,7 +175,7 @@ describe('PermissionButton', () => {
   it('权限拒绝时权限提示优先于业务提示，有权限时使用业务提示', async () => {
     const { wrapper } = renderButton({
       bkTooltips: { content: '当前正在部署中', disabled: false },
-      permission: makePermission({ disabled: true, tooltip: '暂无部署权限' }),
+      permission: makePermission({ allowed: false, message: '暂无部署权限' }),
     });
 
     expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });
@@ -190,7 +190,7 @@ describe('PermissionButton', () => {
   it('falls back to permission tooltip when business tooltip is hidden', () => {
     const { wrapper } = renderButton({
       bkTooltips: { content: '当前正在部署中', disabled: true },
-      permission: makePermission({ disabled: true, tooltip: '暂无部署权限' }),
+      permission: makePermission({ allowed: false, message: '暂无部署权限' }),
     });
 
     expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });

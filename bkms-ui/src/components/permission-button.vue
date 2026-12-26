@@ -18,8 +18,8 @@
 
 <!--
   设计理念：把权限结果的“展示形态”从业务中解耦出来。
-  - 视觉解耦：hook 只算权限结果，页面按需拼装 permission；组件统一收敛
-    disabled / loading / tooltip / 点击拦截，不依赖 store/hook。
+  - 视觉解耦：hook 只算权限结果，页面直接把 PermissionResult 传给 permission；
+    组件统一收敛 disabled / loading / tooltip / 点击拦截，不依赖 store/hook。
   - 权限从属：业务条件与权限状态取或，权限只能收紧不能解除业务限制；
     无权限且权限提示存在时优先展示权限提示，否则展示外部业务 tooltip。
   - 空目标忽略：permission 省略或 ignorePermission 为 true 表示尚未选择目标应用/环境，
@@ -38,28 +38,13 @@
   </component>
 </template>
 
-<script lang="ts">
-  export interface PermissionButtonState {
-    /** 权限是否禁用按钮 */
-    disabled?: boolean;
-    /**
-     * 忽略权限校验：没有目标应用/环境时 hook 会判成无权限，不能当成权限拒绝；
-     * 例如尚未选择环境、环境名尚为空时，组件跳过权限的 disabled/loading/tooltip，
-     * 只保留页面自身条件（如 !curEnv）。
-     */
-    ignorePermission?: boolean;
-    /** 权限是否加载中 */
-    loading?: boolean;
-    /** 权限兜底提示 */
-    tooltip?: string;
-  }
-</script>
-
 <script lang="ts" setup>
   import { computed } from 'vue';
   import type { Component } from 'vue';
 
   import { Button } from 'bkui-vue';
+
+  import type { PermissionResult } from '~/common/permissions';
 
   interface BkTooltipsConfig extends Record<string, unknown> {
     content?: string;
@@ -73,12 +58,18 @@
     clickDisabled?: boolean;
     /** 页面自身的业务禁用条件，与权限禁用取或 */
     disabled?: boolean;
+    /**
+     * 忽略权限校验：没有目标应用/环境时 hook 会判成无权限，不能当成权限拒绝；
+     * 例如尚未选择环境、环境名尚为空时，组件跳过权限的 disabled/loading/tooltip，
+     * 只保留页面自身条件（如 !curEnv）。
+     */
+    ignorePermission?: boolean;
     /** 触发元素组件，默认 Button；非 Button（如 Tag）时点击经组件统一拦截 */
     is?: Component | string;
     /** 页面自身 loading，与权限 loading 取或 */
     loading?: boolean;
-    /** 按钮权限状态：disabled/loading/tooltip/ignorePermission 由消费者拼装后传入 */
-    permission?: PermissionButtonState;
+    /** 权限判定结果，由 useSpaceRolePermission 直接产出后传入 */
+    permission?: PermissionResult;
   }
 
   defineOptions({ inheritAttrs: false });
@@ -86,6 +77,7 @@
   const props = withDefaults(defineProps<Props>(), {
     clickDisabled: false,
     disabled: false,
+    ignorePermission: false,
     loading: false,
     is: () => Button,
   });
@@ -94,14 +86,14 @@
     click: [event: MouseEvent];
   }>();
 
-  /** 把权限状态统一收口：无目标或 ignorePermission 时全部视为未启用 */
+  /** 把权限结果统一收口：无目标或 ignorePermission 时全部视为未启用 */
   const permissionState = computed(() => {
-    const active = Boolean(props.permission && !props.permission.ignorePermission);
-    const disabled = active && Boolean(props.permission?.disabled);
+    const active = Boolean(props.permission && !props.ignorePermission);
+    const disabled = active && !props.permission?.allowed;
     return {
       disabled,
       loading: active && Boolean(props.permission?.loading),
-      tooltip: disabled ? props.permission?.tooltip || '' : '',
+      tooltip: disabled ? props.permission?.message || '' : '',
     };
   });
   /** 页面禁用条件与权限禁用取或 */

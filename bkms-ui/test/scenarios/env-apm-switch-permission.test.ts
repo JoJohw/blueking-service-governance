@@ -108,7 +108,7 @@ describe('环境观测：切换 APM 实例权限控制', () => {
     expect((button?.element as HTMLButtonElement).disabled).toBe(true);
     expect(button?.attributes('data-tooltip')).toBe('暂无 测试环境 环境的编辑权限，请联系空间管理员申请。');
 
-    (state.handleOpenSwitchApm as () => void)();
+    await button!.trigger('click');
     expect(state.switchApmDialogVisible).toBe(false);
     await (state.handleConfirmSwitchApm as () => Promise<void>)();
     expect(mocks.bindApmToEnv).not.toHaveBeenCalled();

@@ -55,14 +55,15 @@
 
     <template #footer>
       <div class="flex items-center">
-        <Button
+        <PermissionButton
           class="mr-[8px]"
           :loading="props.loading"
+          :permission="props.permission"
           theme="primary"
           @click="handleConfirm"
         >
           {{ props.isUpdate ? $t('确认更新') : $t('确认安装') }}
-        </Button>
+        </PermissionButton>
         <Button
           :disabled="props.loading"
           @click="handleCancel"
@@ -83,6 +84,8 @@
 
   import ComponentsConfig from './components-config.vue';
 
+  import type { PermissionResult } from '~/common/permissions';
+
   interface Emits {
     (e: 'update:visible', value: boolean): void;
     (e: 'cancel'): void;
@@ -94,6 +97,7 @@
     componentsName?: string;
     isUpdate?: boolean;
     loading?: boolean;
+    permission?: PermissionResult;
     visible: boolean;
   }
 

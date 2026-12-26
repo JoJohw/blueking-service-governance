@@ -218,14 +218,15 @@
     </div>
     <template #footer>
       <div class="flex items-center">
-        <Button
+        <PermissionButton
           class="mr-[8px]"
           :loading="props.loading"
+          :permission="props.permission"
           theme="primary"
           @click="handleConfirm"
         >
           {{ $t('确定') }}
-        </Button>
+        </PermissionButton>
         <Button
           :disabled="props.loading"
           @click="handleCancel"
@@ -245,6 +246,8 @@
   import { useI18n } from 'vue-i18n';
   import { PortPoolConfigOutputObj, PortPoolItemInput } from '~/@types/v1/port-pool';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
+
+  import type { PermissionResult } from '~/common/permissions';
 
   interface ConfirmData {
     name: string;
@@ -266,6 +269,7 @@
     editData?: null | PortPoolConfigOutputObj;
     isEdit?: boolean;
     loading?: boolean;
+    permission?: PermissionResult;
     visible: boolean;
   }
 

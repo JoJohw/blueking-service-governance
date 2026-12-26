@@ -214,7 +214,7 @@
               <div class="flex items-center gap-[16px]">
                 <PermissionButton
                   v-if="row.canDeploy"
-                  :permission="{ disabled: row.deployDenied, loading: deployLoading, tooltip: row.deployDeniedTip }"
+                  :permission="row.permission"
                   text
                   theme="primary"
                   @click="emit('deploy', row.env)"
@@ -439,6 +439,7 @@
 
   import { type DeployableAppType, useDeployAPIs } from './use-deploy';
 
+  import type { PermissionResult } from '~/common/permissions';
   import type { AppType } from '~/composables/app-type';
 
   // 后端未返回部署状态时展示的兜底图标。
@@ -449,8 +450,6 @@
   interface FeatureEnvRow {
     canDeploy: boolean;
     createdAtText: string;
-    deployDenied: boolean;
-    deployDeniedTip: string;
     deployStatus: string;
     deployStatusIcon: string;
     deployStatusText: string;
@@ -463,6 +462,7 @@
     id: string;
     name: string;
     namespace: string;
+    permission: PermissionResult;
     sourceEnvName: string;
     sourceEnvText: string;
   }
@@ -509,14 +509,11 @@
   const spaceStore = useSpaceStore();
   const { getDeployStatusInfo } = useDeployStatusMap();
   const { formatDateString } = useTime();
-  const { deployLoading, getAppPermission, getDeployPermission, getEnvPermission } = useSpaceRolePermission();
+  const { getAppPermission, getDeployPermission, getEnvPermission } = useSpaceRolePermission();
   /** 特性环境变量的编辑权限取当前应用的「编辑应用」 */
   const editAppPermission = computed(() => getAppPermission(PERMISSION_KEY.APP_EDIT));
   /** 新建特性环境沿用来源环境的部署权限，入口按应用下可部署环境判断 */
-  const createPermission = computed<PermissionButtonState>(() => {
-    const permission = getDeployPermission();
-    return { disabled: !permission.allowed, loading: permission.loading, tooltip: permission.message };
-  });
+  const createPermission = computed(() => getDeployPermission());
 
   // URL query 参数名：携带该参数时进入对应环境的环境变量配置视图。
   const ENV_VARS_QUERY = 'envVars';
@@ -585,12 +582,9 @@
             }
           : undefined;
       const deployPermission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, deployTarget);
-      const deployDenied = !deployPermission.allowed;
 
       return {
         canDeploy,
-        deployDenied,
-        deployDeniedTip: deployPermission.message,
         env,
         id: env.id || '',
         name: env.name || '',
@@ -603,6 +597,7 @@
         sourceEnvText: env.sourceEnv?.displayName || env.sourceEnv?.name || '--',
         sourceEnvName: env.sourceEnv?.name || '',
         namespace: env.cluster?.namespace || '--',
+        permission: deployPermission,
         createdAtText: env.createdAt ? formatDateString(env.createdAt) : '--',
         destroyDisabled: !env.id || hasDeployRecord,
         destroyDisabledReason: hasDeployRecord ? 'deployed' : '',

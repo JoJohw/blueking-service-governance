@@ -298,7 +298,7 @@
   import ScaleAdvancedSetting from './components/scale-advanced-setting.vue';
 
   import type { GPAConfigOutputObj, GPAMetricInput, GPATimeRangeInput } from '~/@types/v1/gpa';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
+  import type { PermissionResult } from '~/common/permissions';
 
   interface MetricFormItem {
     averageUtilization: number;
@@ -319,7 +319,7 @@
     effectiveReplicas?: number;
     loading?: boolean;
     /** 当前目标环境的部署权限状态 */
-    permission?: PermissionButtonState;
+    permission?: PermissionResult;
   }>();
 
   const trpcDeployStore = useTrpcDeployStore();

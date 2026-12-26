@@ -48,7 +48,7 @@
     <div class="mt-[52px] px-[24px] py-[16px] h-[calc(100%-52px)]">
       <div class="flex items-center justify-between mb-[16px]">
         <PermissionButton
-          :permission="editButtonPermission"
+          :permission="editPermission"
           theme="primary"
           @click="handleCreatePortPool"
         >
@@ -146,7 +146,7 @@
             <PermissionButton
               class="mr-[16px]"
               :disabled="row.poolItems?.some((_item: PortPoolItemOutput) => row.status === 'Deleting')"
-              :permission="editButtonPermission"
+              :permission="editPermission"
               text
               theme="primary"
               @click="handleEditPortPool(row)"
@@ -155,7 +155,7 @@
             </PermissionButton>
             <PermissionButton
               :disabled="row.poolItems?.some((_item: PortPoolItemOutput) => row.status === 'Deleting')"
-              :permission="editButtonPermission"
+              :permission="editPermission"
               text
               theme="primary"
               @click="handleDeletePortPool(row)"
@@ -173,6 +173,7 @@
     :edit-data="editData"
     :is-edit="isEdit"
     :loading="isSubmitting"
+    :permission="editPermission"
     @confirm="handleConfirmPortPool"
   />
 
@@ -192,14 +193,15 @@
       </div>
     </div>
     <template #footer>
-      <Button
+      <PermissionButton
         class="mr-[10px]"
         :loading="isDeleting"
+        :permission="editPermission"
         theme="danger"
         @click="handleConfirmDelete"
       >
         {{ $t('删除') }}
-      </Button>
+      </PermissionButton>
       <Button
         :disabled="isDeleting"
         @click="isShowDelete = false"
@@ -229,8 +231,6 @@
 
   import ProtPoolSideslider from './prot-pool-sideslider.vue';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-
   interface ConfirmData {
     name: string;
     poolItems: PortPoolItemInput[];
@@ -256,11 +256,6 @@
   const envDetail = ref<EnvDetailOutput>({} as EnvDetailOutput);
   const { getEnvPermission } = useSpaceRolePermission();
   const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetail.value));
-  const editButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !editPermission.value.allowed,
-    loading: editPermission.value.loading,
-    tooltip: editPermission.value.message,
-  }));
   const portPoolList = ref<PortPoolConfigOutputObj[]>([]);
   const pagination = ref({
     current: 1,
@@ -302,7 +297,6 @@
   /** 确认删除端口池 */
   // 由于后台接口原因（涉及到云上监听器的删除），删除资源池时，重新拉取列表不会立即生效
   async function handleConfirmDelete() {
-    if (!editPermission.value.allowed) return;
     if (!deleteTarget.value || !props.envId) return;
     isDeleting.value = true;
     try {
@@ -323,7 +317,6 @@
 
   /** 确认提交端口池 */
   async function handleConfirmPortPool(data: ConfirmData) {
-    if (!editPermission.value.allowed) return;
     const { poolItems } = data;
     isSubmitting.value = true;
     try {
@@ -354,7 +347,6 @@
 
   /** 新建端口池 */
   function handleCreatePortPool() {
-    if (!editPermission.value.allowed) return;
     isEdit.value = false;
     editData.value = null;
     isShowSideslider.value = true;
@@ -362,14 +354,12 @@
 
   /** 删除端口池 - 打开确认弹窗 */
   function handleDeletePortPool(row: PortPoolConfigOutputObj) {
-    if (!editPermission.value.allowed) return;
     deleteTarget.value = row;
     isShowDelete.value = true;
   }
 
   /** 编辑端口池 */
   function handleEditPortPool(row: PortPoolConfigOutputObj) {
-    if (!editPermission.value.allowed) return;
     isEdit.value = true;
     editData.value = row;
     isShowSideslider.value = true;

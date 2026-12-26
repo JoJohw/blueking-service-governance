@@ -25,6 +25,16 @@ const PERMISSION_ITEM_MAP = new Map<string, PermissionItem>(PERMISSION_LIST.map(
 
 const BUILTIN_ROLE_KEYS = new Set<string>(['admin', 'developer', 'operator', 'sre']);
 
+/** 权限判定结果：业务只拿它判分支，按钮/禁用展示由消费方按需换算 */
+export interface PermissionResult {
+  /** 是否允许操作 */
+  allowed: boolean;
+  /** 权限是否仍在加载 */
+  loading: boolean;
+  /** 无权限或加载中的提示文案 */
+  message: string;
+}
+
 /** 权限规则依赖的角色字段：由消费方保证响应结构完整 */
 export type PermissionRole = Required<
   Pick<RoleOutputObj, 'appScope' | 'envScope' | 'members' | 'name' | 'permissions'>

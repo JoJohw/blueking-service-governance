@@ -84,13 +84,9 @@
     <template #footer>
       <PermissionButton
         class="mr-[10px]"
+        :ignore-permission="!targetEnv?.name"
         :loading="confirmLoading"
-        :permission="{
-          loading: permission.loading,
-          disabled: !permission.allowed,
-          tooltip: permission.message,
-          ignorePermission: !targetEnv?.name,
-        }"
+        :permission="permission"
         theme="primary"
         @click="handleSubmit"
       >

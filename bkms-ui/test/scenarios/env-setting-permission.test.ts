@@ -63,8 +63,8 @@ vi.mock('~/components/editable-variable-table/index.vue', () => ({
     name: 'EditableVariableTableStub',
     props: ['actionPermission', 'list'],
     template: `<div>
-      <button :disabled="actionPermission?.disabled">编辑</button>
-      <button :disabled="actionPermission?.disabled">删除</button>
+      <button :disabled="actionPermission && !actionPermission.allowed">编辑</button>
+      <button :disabled="actionPermission && !actionPermission.allowed">删除</button>
     </div>`,
   },
 }));

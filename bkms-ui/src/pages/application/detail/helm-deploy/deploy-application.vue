@@ -159,11 +159,7 @@
         v-if="curView === 'preview'"
         class="mr-[10px]"
         :loading="confirmLoading"
-        :permission="{
-          loading: permission.loading,
-          disabled: !permission.allowed,
-          tooltip: permission.message,
-        }"
+        :permission="permission"
         theme="primary"
         @click="handleConfirm"
       >

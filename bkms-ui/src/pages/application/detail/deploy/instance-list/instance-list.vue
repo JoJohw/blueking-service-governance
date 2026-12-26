@@ -122,11 +122,11 @@
 
   import type { InstanceListSourceMode, MonitorInstanceGroup } from './types';
   import type { ISearchValue } from 'bkui-vue/lib/search-select/utils';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
+  import type { PermissionResult } from '~/common/permissions';
 
   const props = defineProps<{
     hasDeployRecord?: boolean;
-    permission?: PermissionButtonState;
+    permission?: PermissionResult;
   }>();
   const emit = defineEmits<{
     'remove-deploy': [];

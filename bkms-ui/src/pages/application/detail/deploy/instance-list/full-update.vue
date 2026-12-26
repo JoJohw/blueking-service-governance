@@ -231,11 +231,7 @@
       <PermissionButton
         class="mr-[10px]"
         :loading="loading || (formModel.updateContent !== 'image' && autoScaleLoading)"
-        :permission="{
-          loading: permission.loading,
-          disabled: !permission.allowed,
-          tooltip: permission.message,
-        }"
+        :permission="permission"
         theme="primary"
         @click="handleDeploy"
       >

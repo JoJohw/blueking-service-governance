@@ -74,13 +74,9 @@
       <PermissionButton
         class="mr-[10px]"
         :disabled="!previewData"
+        :ignore-permission="!envName"
         :loading="rollbackLoading"
-        :permission="{
-          loading: permission.loading,
-          disabled: !permission.allowed,
-          tooltip: permission.message,
-          ignorePermission: !envName,
-        }"
+        :permission="permission"
         theme="primary"
         @click="submit"
       >

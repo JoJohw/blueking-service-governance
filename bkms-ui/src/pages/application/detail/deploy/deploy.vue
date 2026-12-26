@@ -134,7 +134,7 @@
             :bk-tooltips="{ content: fullUpdateDisabledReason, disabled: !fullUpdateDisabledReason }"
             :disabled="!!fullUpdateDisabledReason"
             :loading="precheckLoading"
-            :permission="curEnvButtonPermission"
+            :permission="curEnvPermission"
             theme="primary"
             @click="handleShowFullUpdateDialog"
           >
@@ -144,7 +144,7 @@
           <ScaleInstance
             :before-open="fetchEffectiveDeploySpec"
             :effective-replicas="effectiveDeploySpec?.replicas"
-            :permission="curEnvButtonPermission"
+            :permission="curEnvPermission"
             @update="fetchEffectiveDeploySpec"
           />
           <Popover
@@ -162,7 +162,7 @@
             ></i>
             <template #content>
               <PermissionButton
-                :permission="curEnvButtonPermission"
+                :permission="curEnvPermission"
                 text
                 @click="handleRemoveDeploy()"
               >
@@ -331,7 +331,7 @@
                   :key="curEnv"
                   ref="instanceListRef"
                   :has-deploy-record="instanceListHasDeployRecord"
-                  :permission="curEnvButtonPermission"
+                  :permission="curEnvPermission"
                   @remove-deploy="handleRemoveDeploy"
                 />
               </div>
@@ -373,8 +373,9 @@
                   :bk-tooltips="{ content: currentEnvDeployDisabledReason, disabled: !currentEnvDeployDisabledReason }"
                   class="mt-[8px]"
                   :disabled="!curEnv || !!currentEnvDeployDisabledReason"
+                  :ignore-permission="ignoreEnvPermission"
                   :loading="precheckLoading"
-                  :permission="curEnvDeployPermission"
+                  :permission="curEnvPermission"
                   theme="primary"
                   @click="handleShowQuicklyDeploy"
                 >
@@ -778,15 +779,7 @@
     const env = trpcDeployStore.curEnvItem;
     return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
   });
-  const curEnvButtonPermission = computed(() => ({
-    loading: curEnvPermission.value.loading,
-    disabled: !curEnvPermission.value.allowed,
-    tooltip: curEnvPermission.value.message,
-  }));
-  const curEnvDeployPermission = computed(() => ({
-    ...curEnvButtonPermission.value,
-    ignorePermission: !curEnv.value || !trpcDeployStore.curEnvItem?.name,
-  }));
+  const ignoreEnvPermission = computed(() => !curEnv.value || !trpcDeployStore.curEnvItem?.name);
   const permissionLoadError = computed(
     () => appEnvPermissionStore.envListError || appEnvPermissionStore.deployableEnvsError,
   );

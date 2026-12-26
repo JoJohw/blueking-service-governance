@@ -49,7 +49,7 @@
     </div>
     <template #side-header>
       <EnvDetailSelector
-        :create-permission="createEnvButtonPermission"
+        :create-permission="createEnvPermission"
         :current-env-name="currentEnv?.displayName || currentEnv?.name"
         :current-env-type="currentEnv?.type"
         :env-list="envDetailStore.envList"
@@ -84,8 +84,6 @@
   import EnvDetailSelector from './components/env-detail-selector.vue';
   import CreateEnv from './create-env.vue';
 
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
-
   const route = useRoute();
   const router = useRouter();
   const { t } = useI18n();
@@ -102,11 +100,6 @@
   const isShowCreateEnv = ref(false);
   const { getCreateEnvPermission } = useSpaceRolePermission();
   const createEnvPermission = computed(() => getCreateEnvPermission());
-  const createEnvButtonPermission = computed<PermissionButtonState>(() => ({
-    disabled: !createEnvPermission.value.allowed,
-    loading: createEnvPermission.value.loading,
-    tooltip: createEnvPermission.value.message,
-  }));
 
   const currentEnv = computed(() => envDetailStore.currentEnv);
   const ERROR_STATE_MAP = {
@@ -161,7 +154,6 @@
 
   /** 打开侧栏前先收起环境选择下拉，避免浮层压在遮罩之上 */
   function handleCreateEnv() {
-    if (!createEnvPermission.value.allowed) return;
     isShowCreateEnv.value = true;
   }
 

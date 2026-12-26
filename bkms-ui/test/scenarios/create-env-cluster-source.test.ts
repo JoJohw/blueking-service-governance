@@ -165,9 +165,10 @@ describe('新建环境：按空间 Token 开关选择集群', () => {
 
     state.formData = { ...(state.formData as object), type: 'production' };
     await nextTick();
-    expect((state.confirmPermission as { disabled: boolean }).disabled).toBe(true);
-    await (state.handleConfirm as () => Promise<void>)();
-    expect(mocks.createEnv).not.toHaveBeenCalled();
+    expect((state.createPermission as { allowed: boolean }).allowed).toBe(false);
+    expect((state.createPermission as { message: string }).message).toBe(
+      '暂无 生产 环境的创建权限，请联系空间管理员申请。',
+    );
     wrapper.unmount();
   });
 });

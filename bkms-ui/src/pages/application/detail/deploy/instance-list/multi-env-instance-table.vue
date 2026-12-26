@@ -119,7 +119,7 @@
     MonitorInstanceGroup,
   } from './types';
   import type { EnvOutputObj } from '~/@types/env';
-  import type { PermissionButtonState } from '~/components/permission-button.vue';
+  import type { PermissionResult } from '~/common/permissions';
 
   const props = defineProps<{
     /** 允许发起数据请求的环境名称列表 */
@@ -258,15 +258,10 @@
     return all;
   }
 
-  function getEnvDeployPermission(envName: string): PermissionButtonState | undefined {
+  function getEnvDeployPermission(envName: string): PermissionResult | undefined {
     const envItem = envStore.envList?.find(env => env.name === envName);
     if (!envItem) return undefined;
-    const permission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
-    return {
-      loading: permission.loading,
-      disabled: !permission.allowed,
-      tooltip: permission.message,
-    };
+    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
   }
 
   function getSelectedEnvItem() {
@@ -323,11 +318,11 @@
     await Promise.all(tasks);
   }
   // 跨环境批量操作必须全部环境都有权限，任一环境无权限即整体禁用并展示该环境提示
-  const selectedEnvPermission = computed<PermissionButtonState | undefined>(() =>
+  const selectedEnvPermission = computed<PermissionResult | undefined>(() =>
     [...envSelections.value]
       .filter(([, selections]) => selections.length > 0)
       .map(([envName]) => getEnvDeployPermission(envName))
-      .find(permission => permission?.disabled),
+      .find(permission => permission && !permission.allowed),
   );
 
   function handleRemoveDeploy() {
