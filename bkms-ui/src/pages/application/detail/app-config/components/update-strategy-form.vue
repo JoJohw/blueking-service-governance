@@ -19,7 +19,7 @@
 <template>
   <BkmsContent
     :collapsible="true"
-    :edit-disabled="!editPermission.allowed || editPermission.loading"
+    :edit-disabled="!editPermission.allowed"
     :edit-disabled-tips="editPermission.message"
     :editing="isEditing"
     :show-edit-icon="!isEditing"
