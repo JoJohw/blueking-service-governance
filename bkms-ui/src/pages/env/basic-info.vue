@@ -595,7 +595,6 @@
 
   // 基础信息确认
   async function handleBasicInfoConfirm() {
-    if (!editPermission.value.allowed) return;
     try {
       await basicInfoFormRef.value?.validate();
       basicInfoLoading.value = true;
@@ -648,7 +647,6 @@
 
   // 修改集群前重新检查已部署应用，避免使用页面加载时的旧详情放行。
   async function handleClusterResourcesEdit() {
-    if (!editPermission.value.allowed) return;
     if (!envId.value) return;
     const current = ++clusterEditSequence;
     const requestedEnvId = envId.value;
@@ -684,7 +682,6 @@
   const clusterResourcesFormRef = ref<InstanceType<typeof Form>>();
   // 修改集群资源数据
   async function handleClusterConfirm() {
-    if (!editPermission.value.allowed) return;
     try {
       await clusterResourcesFormRef.value?.validate();
       clusterResources.value.loading = true;

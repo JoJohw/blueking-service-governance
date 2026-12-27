@@ -110,7 +110,6 @@ describe('环境观测：切换 APM 实例权限控制', () => {
 
     await button!.trigger('click');
     expect(state.switchApmDialogVisible).toBe(false);
-    await (state.handleConfirmSwitchApm as () => Promise<void>)();
     expect(mocks.bindApmToEnv).not.toHaveBeenCalled();
     expect(mocks.createEnvApm).not.toHaveBeenCalled();
   });

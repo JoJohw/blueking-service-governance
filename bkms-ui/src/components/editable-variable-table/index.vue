@@ -631,8 +631,6 @@
 
   // 删除变量
   function deleteVariable(row: VariableItem) {
-    // 由 PopConfirm 确认回调触发，不走 PermissionButton 点击拦截，需保留兜底
-    if (props.actionPermission && !props.actionPermission.allowed) return;
     // 保存被删除的项数据（纯数据，不包含id）
     const cleanRow = getCleanRow(row);
 
@@ -696,8 +694,6 @@
 
   // 保存单行
   async function saveRow(row: VariableItem) {
-    // 编辑态回车与保存按钮均不经过 PermissionButton 点击拦截，权限变化时需兜底
-    if (props.actionPermission && !props.actionPermission.allowed) return;
     try {
       await runWithLock(row.id, async () => {
         const valid = await tableValidate();

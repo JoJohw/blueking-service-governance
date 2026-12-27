@@ -23,7 +23,7 @@
     :edit-disabled-tips="editPermission.message"
     :editing="isEditing"
     :show-edit-icon="!isEditing"
-    @edit="handleEditAction"
+    @edit="handleEdit"
   >
     <template #title>
       <div class="flex items-center">
@@ -206,10 +206,6 @@
   const { t } = useI18n();
   const { getAppPermission } = useSpaceRolePermission();
   const editPermission = computed(() => getAppPermission(PERMISSION_KEY.APP_EDIT, '编辑该应用配置'));
-  function handleEditAction() {
-    if (!editPermission.value.allowed) return;
-    handleEdit();
-  }
 
   const appSpecSection = useAppSpecSection<
     AppSpecUpdateStrategyInput,

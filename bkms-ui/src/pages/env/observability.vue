@@ -18,7 +18,7 @@
 
 <template>
   <div
-    v-bkloading="{ loading: envDetailStore.loading || rolesLoading }"
+    v-bkloading="{ loading: envDetailStore.loading || apmPermission.loading }"
     class="h-full min-h-0"
   >
     <div
@@ -56,7 +56,7 @@
         </BkmsException>
       </div>
       <div
-        v-else-if="!rolesLoading && envReady && !apmAllowed"
+        v-else-if="!apmPermission.loading && envReady && !apmPermission.allowed"
         class="min-h-0 flex-1 bkms-bg-card"
       >
         <BkmsException
@@ -73,7 +73,7 @@
         </BkmsException>
       </div>
       <MonitorIframe
-        v-else-if="apmAllowed && currentApm && iframeUrl"
+        v-else-if="apmPermission.allowed && currentApm && iframeUrl"
         class="flex-1 min-h-0 bkms-bg-card shadow-[0_2px_4px_0_var(--bkms-shadow-card)] rounded-bkms-card overflow-hidden"
         :url="iframeUrl"
         @route-change="handleRouteChange"
@@ -111,12 +111,12 @@
     ++buildUrlSeq;
   });
   const { buildIframeUrl } = useMonitorIframe('application', { apm_submenu: 0, needMenu: false });
-  const { getEnvPermission, retryRoles, rolesError, rolesLoading } = useSpaceRolePermission();
+  const { getEnvPermission, retryRoles, rolesError } = useSpaceRolePermission();
   const envReady = computed(() => {
     const env = currentEnv.value;
     return Boolean(env?.id && env.name);
   });
-  const apmAllowed = computed(() => getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, currentEnv.value).allowed);
+  const apmPermission = computed(() => getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, currentEnv.value));
 
   const { fields } = useUrlQuerySync({
     apmQuery: {

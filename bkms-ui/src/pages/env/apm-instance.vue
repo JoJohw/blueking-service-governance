@@ -307,7 +307,6 @@
 
   // 确认切换 APM
   async function handleConfirmSwitchApm() {
-    if (!editPermission.value.allowed) return;
     const isValid = await formRef.value?.validate().catch(() => false);
     if (!isValid) return;
 

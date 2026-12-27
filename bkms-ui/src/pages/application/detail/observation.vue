@@ -50,7 +50,7 @@
     </FlexRow>
     <div
       ref="iframeContainerRef"
-      v-bkloading="{ loading: rolesLoading || !envReady }"
+      v-bkloading="{ loading: apmPermission.loading || !envReady }"
       class="min-h-0 flex-1 bkms-bg-card"
     >
       <BkmsException
@@ -73,7 +73,7 @@
         </Button>
       </BkmsException>
       <BkmsException
-        v-else-if="!rolesLoading && envReady && !apmAllowed"
+        v-else-if="!apmPermission.loading && envReady && !apmPermission.allowed"
         class="large-exception"
         scene="part"
         type="403"
@@ -85,53 +85,55 @@
           </div>
         </template>
       </BkmsException>
-      <MonitorIframe
-        v-else-if="apmAllowed && isIframeMounted && currentApm && !apmConfigMissing"
-        ref="monitorIframeRef"
-        :url="iframeUrl"
-        @route-change="handleRouteChange"
-      />
-      <BkmsException
-        v-else-if="apmAllowed && apmConfigMissing"
-        class="large-exception"
-        scene="part"
-        type="empty"
-      >
-        <template #description>
-          <div class="bkms-text-title text-[24px]">{{ $t('尚未开启观测功能') }}</div>
-          <div class="bkms-text-body text-[14px] leading-[22px] mt-[16px]">
-            {{
-              $t(
-                appDetailStore.appDetail?.framework === 'blank'
-                  ? '应用尚未接入可观测'
-                  : '应用框架配置文件中未配置可观测',
-              )
-            }}
-          </div>
-        </template>
-        <Button
-          theme="primary"
-          @click="handleViewApmGuide"
+      <template v-else-if="apmPermission.allowed">
+        <MonitorIframe
+          v-if="isIframeMounted && currentApm && !apmConfigMissing"
+          ref="monitorIframeRef"
+          :url="iframeUrl"
+          @route-change="handleRouteChange"
+        />
+        <BkmsException
+          v-else-if="apmConfigMissing"
+          class="large-exception"
+          scene="part"
+          type="empty"
         >
-          {{ $t('查看配置指引') }}
-        </Button>
-      </BkmsException>
-      <BkmsException
-        v-else-if="apmAllowed"
-        class="large-exception"
-        scene="part"
-        type="empty"
-      >
-        <template #description>
-          <div class="bkms-text-body text-[14px] leading-[22px]">{{ $t('当前环境未创建 APM 实例') }}</div>
-        </template>
-        <Button
-          theme="primary"
-          @click="handleGoCreateApm"
+          <template #description>
+            <div class="bkms-text-title text-[24px]">{{ $t('尚未开启观测功能') }}</div>
+            <div class="bkms-text-body text-[14px] leading-[22px] mt-[16px]">
+              {{
+                $t(
+                  appDetailStore.appDetail?.framework === 'blank'
+                    ? '应用尚未接入可观测'
+                    : '应用框架配置文件中未配置可观测',
+                )
+              }}
+            </div>
+          </template>
+          <Button
+            theme="primary"
+            @click="handleViewApmGuide"
+          >
+            {{ $t('查看配置指引') }}
+          </Button>
+        </BkmsException>
+        <BkmsException
+          v-else
+          class="large-exception"
+          scene="part"
+          type="empty"
         >
-          {{ $t('去创建') }}
-        </Button>
-      </BkmsException>
+          <template #description>
+            <div class="bkms-text-body text-[14px] leading-[22px]">{{ $t('当前环境未创建 APM 实例') }}</div>
+          </template>
+          <Button
+            theme="primary"
+            @click="handleGoCreateApm"
+          >
+            {{ $t('去创建') }}
+          </Button>
+        </BkmsException>
+      </template>
     </div>
   </div>
 </template>
@@ -201,13 +203,13 @@
   const iframeTarget = ref<{ filters: MonitorIframeSetParamsPayload; pending?: { appChanged: boolean } }>();
 
   const apmConfigMissing = ref(false);
-  const { getEnvPermission, retryRoles, rolesError, rolesLoading } = useSpaceRolePermission();
+  const { getEnvPermission, retryRoles, rolesError } = useSpaceRolePermission();
   const envReady = computed(() => {
     const env = trpcDeployStore.curEnvItem;
     return Boolean(env?.id && env.name);
   });
-  const apmAllowed = computed(
-    () => getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, trpcDeployStore.curEnvItem).allowed,
+  const apmPermission = computed(() =>
+    getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, trpcDeployStore.curEnvItem),
   );
   const isInitializingEnvFromUrl = ref(false);
 
