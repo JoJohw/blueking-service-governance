@@ -95,8 +95,6 @@
       >
         <MemberEffectivePermissionsPanel
           v-if="member.roles.length > 1 && viewMode === 'aggregate'"
-          :app-list="appList"
-          :env-list="envList"
           :member="member"
         />
         <template v-if="member.roles.length <= 1 || viewMode === 'role'">
@@ -138,7 +136,6 @@
             />
             <h5 class="mt-[16px] mb-[8px] text-[12px] font-bold bkms-text-title">{{ $t('权限') }}</h5>
             <RolePermissionView
-              :env-list="envList"
               :env-scope="role.envScope"
               :is-admin="role.builtin && role.roleCode === BUILTIN_ROLE.ADMIN"
               :permissions="role.permissions ?? []"
@@ -172,21 +169,18 @@
   import { useUserStore } from '~/stores/user';
 
   import EntityAvatar from '../components/entity-avatar.vue';
+  import { useMemberResources } from '../composables/use-member-resources';
   import { useRoleScopeDisplay } from '../composables/use-role-scope-display';
   import { type EditableRole, type RemoveMemberParams, useSpaceRoleUpdate } from '../composables/use-space-role-update';
   import RolePermissionView from '../role/role-permission-view.vue';
   import RoleScopeView from '../role/role-scope-view.vue';
   import MemberEffectivePermissionsPanel from './member-effective-permissions-panel.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { RoleOutputObj } from '~/@types/v1/workspace';
 
   const props = withDefaults(
     defineProps<{
-      appList: AppInfoOutputObj[];
       canManage: boolean;
-      envList: EnvOutput[];
       loading?: boolean;
       member: null | { roles: RoleOutputObj[]; username: string };
     }>(),
@@ -201,9 +195,10 @@
   const userStore = useUserStore();
   /** 操作对象是否为当前登录用户 */
   const isSelf = computed(() => props.member?.username === userStore.currentUsername);
+  const { appList, envList } = useMemberResources();
   const { roleScopeText } = useRoleScopeDisplay(
-    () => props.appList,
-    () => props.envList,
+    () => appList.value,
+    () => envList.value,
   );
   /** 成员详情展示视角：角色视角或聚合视角 */
   const viewMode = ref<'aggregate' | 'role'>('role');

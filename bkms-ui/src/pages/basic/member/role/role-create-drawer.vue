@@ -67,8 +67,6 @@
         <ScopeForm
           ref="scopeRef"
           v-model="draft"
-          :app-list="appList"
-          :env-list="envList"
         />
 
         <Form.FormItem
@@ -133,17 +131,14 @@
   import { useSpaceRolesStore } from '~/stores/space-roles';
   import { useUserStore } from '~/stores/user';
 
+  import { useMemberResources } from '../composables/use-member-resources';
   import { useRoleDraft } from '../composables/use-role-draft';
   import PermissionPicker from './role-permission-picker.vue';
   import ScopeForm from './role-scope-form.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { RoleOutputObj } from '~/@types/v1/workspace';
 
   const props = defineProps<{
-    appList: AppInfoOutputObj[];
-    envList: EnvOutput[];
     isShow: boolean;
     source?: null | RoleOutputObj;
   }>();
@@ -157,6 +152,7 @@
   const spaceStore = useSpaceStore();
   const spaceRolesStore = useSpaceRolesStore();
   const userStore = useUserStore();
+  const { envList } = useMemberResources();
   const {
     buildScopeInputs,
     confirmBox,
@@ -166,7 +162,7 @@
     permissionScope,
     resetCreateDraft,
     resolveSubmitPermissions,
-  } = useRoleDraft({ envList: () => props.envList });
+  } = useRoleDraft({ envList: () => envList.value });
 
   /** 创建提交中状态，防止重复提交 */
   const saving = ref(false);

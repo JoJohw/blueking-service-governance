@@ -293,9 +293,7 @@
             <SpaceRoles
               v-if="perspective === 'role' && activeId !== 'all'"
               v-model:active-id="activeId"
-              :app-list="appList"
               :can-manage="canManage"
-              :env-list="envList"
               :refresh-key="roleMembersRefreshKey"
               @add-member="openRoleMember"
               @clone-role="openRoleCreate"
@@ -307,9 +305,7 @@
             <!-- 视图二：角色视角的全部成员 / 某角色的成员表 -->
             <MemberTable
               v-else-if="perspective === 'role'"
-              :app-list="appList"
               :can-manage="canManage"
-              :env-list="envList"
               :error="memberListError"
               :loading="memberListLoading"
               :menu-loading="spaceRolesStore.loading"
@@ -327,9 +323,7 @@
             />
             <MemberPerspective
               v-else
-              :app-list="appList"
               :can-manage="canManage"
-              :env-list="envList"
               :loading="memberListLoading"
               :member="activeMember"
               @member-removed="handleMemberRemoved"
@@ -354,17 +348,13 @@
   <!-- 成员视角的「新增成员」：把用户加进空间，可同时选角色 -->
   <MemberAddSlider
     v-model:is-show="isAddMemberShow"
-    :app-list="appList"
     :can-manage="canManage"
-    :env-list="envList"
     @added="refreshMemberPageData"
   />
 
   <!-- 角色视角的「新建角色」和「克隆」，source 为克隆来源；克隆只带来源的生效范围和权限，不带成员 -->
   <RoleCreateDrawer
     v-model:is-show="isRoleCreateShow"
-    :app-list="appList"
-    :env-list="envList"
     :source="roleCreateSource"
     @created="handleRoleCreated"
   />
@@ -372,8 +362,6 @@
   <!-- 角色详情「编辑角色」：合并生效范围与权限配置，保持与新建/克隆一致的联动体验 -->
   <RoleEditDrawer
     v-model:is-show="isRoleEditShow"
-    :app-list="appList"
-    :env-list="envList"
     :role="actionRole"
     @saved="handleRoleEditSaved"
   />
@@ -407,6 +395,7 @@
 
   import EntityListItem from './components/entity-list-item.vue';
   import EntityListRow from './components/entity-list-row.vue';
+  import { provideMemberResources } from './composables/use-member-resources';
   import PermissionMatrix from './role/permission-matrix.vue';
   import RoleCreateDrawer from './role/role-create-drawer.vue';
   import RoleEditDrawer from './role/role-edit-drawer.vue';
@@ -461,6 +450,8 @@
   const appList = ref<AppInfoOutputObj[]>([]);
   /** 当前空间环境列表，供范围选择使用 */
   const envList = ref<EnvOutput[]>([]);
+  /** 页面级提供应用与环境候选列表，避免逐层透传 */
+  provideMemberResources({ appList, envList });
   /** 成员视角的选中项与列表；角色编码在这里映射成角色对象，供详情和范围摘要复用 */
   const activeMemberUsername = ref('');
   /** 空间成员用户列表 */

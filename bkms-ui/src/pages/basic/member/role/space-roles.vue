@@ -224,7 +224,6 @@
         :has-observation-permission="(activeRole.permissions ?? []).includes(PERMISSION_KEY.APP_OBSERVATION_VIEW)"
       />
       <RolePermissionView
-        :env-list="envList"
         :env-scope="activeRole.envScope"
         :is-admin="activeRole.builtin && activeRole.roleCode === BUILTIN_ROLE.ADMIN"
         :permissions="activeRole.permissions ?? []"
@@ -324,20 +323,17 @@
   import { useUserNameStore } from '~/stores/user-name';
 
   import EntityAvatar from '../components/entity-avatar.vue';
+  import { useMemberResources } from '../composables/use-member-resources';
   import { useRoleScopeDisplay } from '../composables/use-role-scope-display';
   import { type EditableRole, useSpaceRoleUpdate } from '../composables/use-space-role-update';
   import ObservationScopeAlert from './observation-scope-alert.vue';
   import RolePermissionView from './role-permission-view.vue';
   import RoleScopeView from './role-scope-view.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { RoleOutputObj } from '~/@types/v1/workspace';
 
   const props = defineProps<{
-    appList: AppInfoOutputObj[];
     canManage: boolean;
-    envList: EnvOutput[];
     /** 角色成员发生变更时由父级自增，触发成员列表重新拉取 */
     refreshKey?: number;
   }>();
@@ -351,9 +347,10 @@
     (e: 'roleUpdated'): void;
   }>();
 
+  const { appList, envList } = useMemberResources();
   const { roleScopeText } = useRoleScopeDisplay(
-    () => props.appList,
-    () => props.envList,
+    () => appList.value,
+    () => envList.value,
   );
   const { t } = useI18n();
   const { renameRole, removeRoleMember } = useSpaceRoleUpdate();

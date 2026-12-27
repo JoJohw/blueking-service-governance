@@ -47,7 +47,8 @@ export function useRoleScopeDisplay(appList: () => AppInfoOutputObj[], envList: 
       const matched = envList().find(item => item.id === env.id) || envList().find(item => item.name === env.name);
       return matched?.displayName || matched?.name || env.name || env.id || '';
     },
-    envType: type => envTypeMap[type]?.name || type,
+    // 环境类型由后端按 role.EnvTypes 校验，仅允许这 4 种值
+    envType: type => envTypeMap[type].name,
   };
 
   const joined = (names: string[]) => names.join(t('、'));

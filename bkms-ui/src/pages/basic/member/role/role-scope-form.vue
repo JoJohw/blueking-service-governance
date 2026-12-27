@@ -138,23 +138,15 @@
   import { useI18n } from 'vue-i18n';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
+  import { useMemberResources } from '../composables/use-member-resources';
+
   import type { ScopeDraft } from '~/pages/basic/member/core/scope-rules';
 
   const { t } = useI18n();
+  const { appList, envList } = useMemberResources();
 
   /** 生效范围表单双向绑定值 */
   const model = defineModel<ScopeDraft>({ required: true });
-  const props = withDefaults(
-    defineProps<{
-      appList: AppInfoOutputObj[];
-      envList?: EnvOutput[];
-    }>(),
-    {
-      envList: () => [],
-    },
-  );
 
   /** 同步已选应用 id 列表 */
   function handleAppIDsChange(value: unknown) {
@@ -205,7 +197,7 @@
   );
 
   /** 角色范围只认空间级标准环境，特性环境随应用走，不在这里选 */
-  const standardEnvList = computed(() => props.envList.filter(env => env.kind !== 'feature'));
+  const standardEnvList = computed(() => envList.value.filter(env => env.kind !== 'feature'));
 
   /** 点过一次提交才显示校验，之后随选择实时消失 */
   const showErrors = ref(false);

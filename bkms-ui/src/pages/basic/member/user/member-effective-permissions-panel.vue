@@ -48,8 +48,6 @@
       <EffectivePermissionCard
         v-for="group in effective.groups"
         :key="group.id"
-        :app-list="appList"
-        :env-list="envList"
         :group="group"
       />
     </div>
@@ -62,23 +60,22 @@
   import { Alert } from 'bkui-vue';
   import { type EffectiveRole, computeMemberEffectivePermissions } from '~/pages/basic/member/core/member-effective';
 
+  import { useMemberResources } from '../composables/use-member-resources';
   import EffectivePermissionCard from './member-effective-permission-card.vue';
   import RoleTagOverflow from './role-tag-overflow.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { RoleOutputObj } from '~/@types/v1/workspace';
 
   const props = defineProps<{
-    appList: AppInfoOutputObj[];
-    envList: EnvOutput[];
     member: null | { roles: RoleOutputObj[]; username: string };
   }>();
+
+  const { envList } = useMemberResources();
 
   /** 成员多角色取并集后的聚合权限结果 */
   const effective = computed(() =>
     computeMemberEffectivePermissions((props.member?.roles || []) as EffectiveRole[], {
-      envList: props.envList,
+      envList: envList.value,
     }),
   );
 </script>

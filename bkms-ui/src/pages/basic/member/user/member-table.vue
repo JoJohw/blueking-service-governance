@@ -169,12 +169,11 @@
   import { useSpaceRolesStore } from '~/stores/space-roles';
   import { useUserNameStore } from '~/stores/user-name';
 
+  import { useMemberResources } from '../composables/use-member-resources';
   import { useRoleScopeDisplay } from '../composables/use-role-scope-display';
   import RoleTagOverflow from './role-tag-overflow.vue';
 
   import type { RoleTagItem } from './role-tag-overflow.vue';
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type {
     RoleAppScopeOutputObj,
     RoleEnvScopeOutputObj,
@@ -193,9 +192,7 @@
 
   const props = withDefaults(
     defineProps<{
-      appList: AppInfoOutputObj[];
       canManage: boolean;
-      envList: EnvOutput[];
       error?: boolean;
       loading?: boolean;
       menuLoading?: boolean;
@@ -211,9 +208,10 @@
   }>();
 
   const { t } = useI18n();
+  const { appList, envList } = useMemberResources();
   const { memberScopeText, scopeText } = useRoleScopeDisplay(
-    () => props.appList,
-    () => props.envList,
+    () => appList.value,
+    () => envList.value,
   );
   const spaceStore = useSpaceStore();
   const spaceRolesStore = useSpaceRolesStore();

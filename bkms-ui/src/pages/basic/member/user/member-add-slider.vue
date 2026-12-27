@@ -83,7 +83,6 @@
         />
         <p class="mt-[20px] mb-[8px] text-[12px] bkms-text-title font-bold">{{ $t('权限') }}</p>
         <RolePermissionView
-          :env-list="envList"
           :env-scope="selectedRole.envScope"
           :is-admin="selectedRole.builtin && selectedRole.roleCode === BUILTIN_ROLE.ADMIN"
           :permissions="selectedRole.permissions ?? []"
@@ -122,17 +121,13 @@
   import { useSpaceRolesStore } from '~/stores/space-roles';
   import { useUserStore } from '~/stores/user';
 
+  import { useMemberResources } from '../composables/use-member-resources';
   import { useRoleScopeDisplay } from '../composables/use-role-scope-display';
   import RolePermissionView from '../role/role-permission-view.vue';
   import RoleScopeView from '../role/role-scope-view.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
-
   const props = defineProps<{
-    appList: AppInfoOutputObj[];
     canManage: boolean;
-    envList: EnvOutput[];
   }>();
 
   /** 组件对外事件定义 */
@@ -145,9 +140,10 @@
 
   const { t } = useI18n();
   const { createPlaceholder } = useSearchPlaceholder();
+  const { appList, envList } = useMemberResources();
   const { memberScopeText } = useRoleScopeDisplay(
-    () => props.appList,
-    () => props.envList,
+    () => appList.value,
+    () => envList.value,
   );
   const spaceStore = useSpaceStore();
   const spaceRolesStore = useSpaceRolesStore();

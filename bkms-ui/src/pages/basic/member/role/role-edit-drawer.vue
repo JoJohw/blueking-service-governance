@@ -44,8 +44,6 @@
         <ScopeForm
           ref="scopeRef"
           v-model="draft"
-          :app-list="appList"
-          :env-list="envList"
         />
 
         <Form.FormItem
@@ -94,6 +92,7 @@
 
   import { Alert, Button, Form, Sideslider } from 'bkui-vue';
 
+  import { useMemberResources } from '../composables/use-member-resources';
   import { useRoleDraft } from '../composables/use-role-draft';
   import {
     type EditableRole,
@@ -103,13 +102,9 @@
   import PermissionPicker from './role-permission-picker.vue';
   import ScopeForm from './role-scope-form.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { RoleOutputObj } from '~/@types/v1/workspace';
 
   const props = defineProps<{
-    appList: AppInfoOutputObj[];
-    envList: EnvOutput[];
     isShow: boolean;
     role: null | RoleOutputObj;
   }>();
@@ -119,6 +114,7 @@
     (e: 'saved'): void;
   }>();
 
+  const { envList } = useMemberResources();
   const { updateRoleConfig } = useSpaceRoleUpdate();
   const {
     buildScopeInputs,
@@ -129,7 +125,7 @@
     permissionScope,
     resetEditDraft,
     resolveSubmitPermissions,
-  } = useRoleDraft({ envList: () => props.envList });
+  } = useRoleDraft({ envList: () => envList.value });
 
   /** 保存中状态，防止重复提交 */
   const saving = ref(false);

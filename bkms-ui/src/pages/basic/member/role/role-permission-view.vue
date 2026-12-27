@@ -143,25 +143,25 @@
   import { useSpaceRolesStore } from '~/stores/space-roles';
 
   import { useEnvScopeBadge } from '../composables/use-env-scope-badge';
+  import { useMemberResources } from '../composables/use-member-resources';
   import { usePermissionTooltip } from '../composables/use-permission-tooltip';
   import RolePermissionViewList, { type ViewPermissionItem } from './role-permission-view-list.vue';
 
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { RoleEnvScopeOutputObj } from '~/@types/v1/workspace';
 
   const props = withDefaults(
     defineProps<{
-      envList?: EnvOutput[];
       envScope?: RoleEnvScopeOutputObj;
       isAdmin?: boolean;
       permissions: string[];
     }>(),
     {
-      envList: () => [],
       envScope: () => ({ envs: [], envTypes: [], mode: 'all' }),
       isAdmin: false,
     },
   );
+
+  const { envList } = useMemberResources();
 
   const spaceRolesStore = useSpaceRolesStore();
   const { permissionTooltip } = usePermissionTooltip();
@@ -171,7 +171,7 @@
     isAll: envScopeAll,
     suffix: envScopeBadgeSuffix,
   } = useEnvScopeBadge(() => ({
-    envList: props.envList,
+    envList: envList.value,
     envMode: (props.envScope.mode as 'all' | 'envs' | 'types') || 'all',
     envRefs: (props.envScope.envs ?? []).map(env => ({ id: env.id!, name: env.name! })),
     envTypes: props.envScope.envTypes ?? [],

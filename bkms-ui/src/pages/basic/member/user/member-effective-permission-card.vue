@@ -196,24 +196,22 @@
   import { Tag } from 'bkui-vue';
   import { PERMISSION_KEY } from '~/common/permissions';
 
+  import { useMemberResources } from '../composables/use-member-resources';
   import { usePermissionTooltip } from '../composables/use-permission-tooltip';
   import { useRoleScopeDisplay } from '../composables/use-role-scope-display';
   import RoleTagOverflow, { type RoleTagItem } from './role-tag-overflow.vue';
 
-  import type { AppInfoOutputObj } from '~/@types/v1/app';
-  import type { EnvOutput } from '~/@types/v1/env';
   import type { EffectivePermissionGroup } from '~/pages/basic/member/core/member-effective';
 
   const props = defineProps<{
-    appList: AppInfoOutputObj[];
-    envList: EnvOutput[];
     group: EffectivePermissionGroup;
   }>();
 
+  const { appList, envList } = useMemberResources();
   const { permissionTooltip } = usePermissionTooltip();
   const { mergedAppScopeNames, mergedEnvNames, mergedEnvTypeNames } = useRoleScopeDisplay(
-    () => props.appList,
-    () => props.envList,
+    () => appList.value,
+    () => envList.value,
   );
 
   /** 一次性生成每个权限项的 Tooltip 文案与范围名称列表，避免模板里多处重复调用 */

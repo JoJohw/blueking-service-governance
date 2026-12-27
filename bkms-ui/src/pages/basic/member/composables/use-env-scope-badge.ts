@@ -59,7 +59,8 @@ export function useEnvScopeBadge(input: () => EnvScopeBadgeInput) {
       if (!envTypes.length) {
         return { empty: true, suffix: t('：{names}', { names: t('请先选择环境类型') }) };
       }
-      const names = envTypes.map(type => envTypeMap[type]?.name || type).join(t('、'));
+      // 环境类型由后端按 role.EnvTypes 校验，仅允许这 4 种值
+      const names = envTypes.map(type => envTypeMap[type].name).join(t('、'));
       return { empty: false, suffix: t('：{names}', { names }) };
     }
 

@@ -39,7 +39,7 @@
  * 变异验证：M1 克隆带上成员 → 1 例红（克隆回显）；M2 恢复自动勾 app.edit → 2 例红（关键参数）；
  *           M3 唯一角色判定恒 false → 1 例红（确认流程）；三处均精确还原并复跑 22/22 全绿。
  */
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 
 import userEvent from '@testing-library/user-event';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -50,6 +50,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_KEY, PERMISSION_LIST } from '../../src/common/permissions';
 import { useSpaceRolePermission } from '../../src/composables/use-space-role-permission';
 import Observation from '../../src/pages/application/detail/observation.vue';
+import { MEMBER_RESOURCES_KEY } from '../../src/pages/basic/member/composables/use-member-resources';
 import MemberIndex from '../../src/pages/basic/member/index.vue';
 import RoleCreateDrawer from '../../src/pages/basic/member/role/role-create-drawer.vue';
 import RoleEditDrawer from '../../src/pages/basic/member/role/role-edit-drawer.vue';
@@ -319,11 +320,21 @@ function applyTooltip(el: HTMLElement, binding: { value: unknown }) {
   else el.removeAttribute('data-tooltip');
 }
 
-function globalConfig() {
+function globalConfig(resources: { appList?: AppInfoOutputObj[]; envList?: EnvOutput[] } = {}) {
   return {
     directives: { 'bk-tooltips': tooltipDirective, bkloading: {} },
     mocks: i18nGlobalMocks,
-    plugins: [createPinia()],
+    plugins: [
+      createPinia(),
+      {
+        install(app: { provide: (key: symbol, value: unknown) => void }) {
+          app.provide(MEMBER_RESOURCES_KEY, {
+            appList: ref(resources.appList ?? []),
+            envList: ref(resources.envList ?? []),
+          });
+        },
+      },
+    ],
     stubs: {
       'i18n-t': { props: ['keypath'], template: '<span><slot /></span>' },
       MonitorIframe: { name: 'MonitorIframe', template: '<iframe data-testid="monitor-iframe" />' },
@@ -388,8 +399,6 @@ async function clickAggregateView(wrapper: ReturnType<typeof mount>) {
 
 function mountScopeForm(overrides: Partial<{ envMode: 'all' | 'envs' | 'types' }> = {}) {
   const baseProps = {
-    appList: [],
-    envList: [],
     modelValue: {
       appIDs: [],
       appMode: 'all' as const,
@@ -587,9 +596,7 @@ describe('成员管理：角色与权限', () => {
     setRoles([role({ roleCode: 'custom-1', members: ['alice'], name: '角色1' })]);
     const wrapper = mount(MemberTable, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         roleFilter: 'all',
         users: [
           {
@@ -622,9 +629,7 @@ describe('成员管理：角色与权限', () => {
     setRoles([role({ roleCode: 'custom-1', members: ['bob'], name: '角色1' })]);
     const wrapper = mount(MemberTable, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         roleFilter: 'all',
         users: [
           {
@@ -695,8 +700,6 @@ describe('成员管理：角色与权限', () => {
   it('当用户克隆内置角色时，应预填原名副本与来源权限且不带成员', async () => {
     const wrapper = mount(RoleCreateDrawer, {
       props: {
-        appList: [],
-        envList: [],
         isShow: false,
         source: builtinDeveloper,
       },
@@ -737,8 +740,8 @@ describe('成员管理：角色与权限', () => {
       roleCode: 'custom-envs',
     });
     const wrapper = mount(RoleCreateDrawer, {
-      props: { appList: [], envList, isShow: false, source },
-      global: globalConfig(),
+      props: { isShow: false, source },
+      global: globalConfig({ envList }),
     });
     await wrapper.setProps({ isShow: true });
     await flushPromises();
@@ -762,7 +765,7 @@ describe('成员管理：角色与权限', () => {
       members: ['alice'],
     });
     const wrapper = mount(RoleCreateDrawer, {
-      props: { appList: [], envList: [], isShow: false, source },
+      props: { isShow: false, source },
       global: globalConfig(),
     });
     await wrapper.setProps({ isShow: true });
@@ -784,7 +787,7 @@ describe('成员管理：角色与权限', () => {
   it('当用户新建角色填入已存在的名称时，应校验不通过且不调用创建接口', async () => {
     setRoles([customRole]);
     const wrapper = mount(RoleCreateDrawer, {
-      props: { appList: [], canManage: false, envList: [], isShow: false },
+      props: { canManage: false, isShow: false },
       global: globalConfig(),
     });
     await wrapper.setProps({ isShow: true });
@@ -1270,7 +1273,7 @@ describe('成员管理：角色与权限', () => {
       permissions: ['space.view', 'app.view', 'env.view', 'env.deploy'],
     });
     const wrapper = mount(RoleEditDrawer, {
-      props: { appList: [], envList: [], isShow: false, role: candidate },
+      props: { isShow: false, role: candidate },
       global: globalConfig(),
     });
     await wrapper.setProps({ isShow: true });
@@ -1294,12 +1297,10 @@ describe('成员管理：角色与权限', () => {
     });
     const editWrapper = mount(RoleEditDrawer, {
       props: {
-        appList: [],
-        envList: [{ id: 'env-1', name: 'test-1', type: 'test' }],
         isShow: false,
         role: candidate,
       },
-      global: globalConfig(),
+      global: globalConfig({ envList: [{ id: 'env-1', name: 'test-1', type: 'test' }] }),
     });
     await editWrapper.setProps({ isShow: true });
     await flushPromises();
@@ -1311,7 +1312,7 @@ describe('成员管理：角色与权限', () => {
     expect(editPayload.permissions).toContain('env.create');
 
     const createWrapper = mount(RoleCreateDrawer, {
-      props: { appList: [], envList: [], isShow: false, source: candidate },
+      props: { isShow: false, source: candidate },
       global: globalConfig(),
     });
     await createWrapper.setProps({ isShow: true });
@@ -1371,12 +1372,10 @@ describe('成员管理：角色与权限', () => {
     });
     const wrapper = mount(RoleEditDrawer, {
       props: {
-        appList: [],
-        envList: [{ id: 'env-1', name: 'test-1', type: 'test' }],
         isShow: false,
         role: candidate,
       },
-      global: globalConfig(),
+      global: globalConfig({ envList: [{ id: 'env-1', name: 'test-1', type: 'test' }] }),
     });
     await wrapper.setProps({ isShow: true });
     await flushPromises();
@@ -1416,12 +1415,10 @@ describe('成员管理：角色与权限', () => {
     });
     const wrapper = mount(RoleEditDrawer, {
       props: {
-        appList: [],
-        envList: [{ id: 'env-1', name: 'test-1', type: 'test' }],
         isShow: false,
         role: candidate,
       },
-      global: globalConfig(),
+      global: globalConfig({ envList: [{ id: 'env-1', name: 'test-1', type: 'test' }] }),
     });
     await wrapper.setProps({ isShow: true });
     await flushPromises();
@@ -1465,12 +1462,10 @@ describe('成员管理：角色与权限', () => {
     });
     const wrapper = mount(RoleEditDrawer, {
       props: {
-        appList: [{ id: 'app-a', name: 'app-a' }],
-        envList: [],
         isShow: false,
         role: candidate,
       },
-      global: globalConfig(),
+      global: globalConfig({ appList: [{ id: 'app-a', name: 'app-a' }] }),
     });
     await wrapper.setProps({ isShow: true });
     await flushPromises();
@@ -1532,7 +1527,7 @@ describe('成员管理：角色与权限', () => {
     setRoles([custom]);
     mocks.listWorkspaceRoleUsers.mockResolvedValue(['sre_tom', 'zhaoliu', 'wangwu', 'lisi']);
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: custom.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: custom.roleCode, canManage: true },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1557,7 +1552,7 @@ describe('成员管理：角色与权限', () => {
       return Promise.resolve(['bob']);
     });
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: 'role-a', appList: [], canManage: true, envList: [] },
+      props: { activeId: 'role-a', canManage: true },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1577,7 +1572,7 @@ describe('成员管理：角色与权限', () => {
     const second = role({ roleCode: 'role-b', name: '角色B' });
     setRoles([first, second]);
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: 'role-a', appList: [], canManage: true, envList: [] },
+      props: { activeId: 'role-a', canManage: true },
       global: globalConfig(),
       attachTo: document.body,
     });
@@ -1607,7 +1602,7 @@ describe('成员管理：角色与权限', () => {
     });
     setRoles([described]);
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: described.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: described.roleCode, canManage: true },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1623,7 +1618,7 @@ describe('成员管理：角色与权限', () => {
     setRoles([customRole]);
     mocks.listWorkspaceRoleUsers.mockResolvedValue(['alice']);
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: customRole.roleCode, appList: [], canManage: true, envList: [], refreshKey: 0 },
+      props: { activeId: customRole.roleCode, canManage: true, refreshKey: 0 },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1641,7 +1636,7 @@ describe('成员管理：角色与权限', () => {
 
   it('当用户查看内置角色详情时，应仅提供克隆操作', async () => {
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: builtinDeveloper.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: builtinDeveloper.roleCode, canManage: true },
       global: globalConfig(),
       attachTo: document.body,
     });
@@ -1661,7 +1656,7 @@ describe('成员管理：角色与权限', () => {
 
   it('当用户打开自定义角色详情时，应提供重命名、删除菜单以及编辑、克隆入口', async () => {
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: customRole.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: customRole.roleCode, canManage: true },
       global: globalConfig(),
       attachTo: document.body,
     });
@@ -1679,7 +1674,7 @@ describe('成员管理：角色与权限', () => {
 
   it('当用户点击克隆按钮与更多菜单的删除时，应分别抛出 cloneRole 与 deleteRole', async () => {
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: customRole.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: customRole.roleCode, canManage: true },
       global: globalConfig(),
       attachTo: document.body,
     });
@@ -1699,7 +1694,7 @@ describe('成员管理：角色与权限', () => {
 
   it('当非空间管理员点击角色操作时，应禁用按钮与菜单项且不抛出写操作事件', async () => {
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: customRole.roleCode, appList: [], canManage: false, envList: [] },
+      props: { activeId: customRole.roleCode, canManage: false },
       global: globalConfig(),
       attachTo: document.body,
     });
@@ -1770,7 +1765,7 @@ describe('成员管理：角色与权限', () => {
     setRoles([builtinAdmin, builtinDeveloper, customRole, envManageRole, spaceLevelRole]);
 
     const adminWrapper = mount(SpaceRoles, {
-      props: { activeId: builtinAdmin.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: builtinAdmin.roleCode, canManage: true },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1799,7 +1794,7 @@ describe('成员管理：角色与权限', () => {
       },
     ]) {
       const wrapper = mount(SpaceRoles, {
-        props: { activeId: target.roleCode, appList: [], canManage: true, envList: [] },
+        props: { activeId: target.roleCode, canManage: true },
         global: globalConfig(),
       });
       await flushPromises();
@@ -1829,7 +1824,7 @@ describe('成员管理：角色与权限', () => {
 
     // 校验查看态权限项的虚线下划线 Tooltip 与编辑抽屉完全一致（含最新北极星口径，删除类无虚线无 tips）
     const envManageWrapper = mount(SpaceRoles, {
-      props: { activeId: envManageRole.roleCode, appList: [], canManage: true, envList: [] },
+      props: { activeId: envManageRole.roleCode, canManage: true },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1937,7 +1932,7 @@ describe('成员管理：生效范围', () => {
     });
     setRoles([scoped]);
     const wrapper = mount(SpaceRoles, {
-      props: { activeId: scoped.id, appList: [], canManage: true, envList: [] },
+      props: { activeId: scoped.id, canManage: true },
       global: globalConfig(),
     });
     await flushPromises();
@@ -1951,12 +1946,10 @@ describe('成员管理：生效范围', () => {
   it('当在合并编辑角色抽屉打开有成员且指定应用的角色时，应同时展示成员影响与观测数据告警', async () => {
     const wrapper = mount(RoleEditDrawer, {
       props: {
-        appList: [{ id: 'app-a', name: 'app-a' }],
-        envList: [],
         isShow: false,
         role: customRole,
       },
-      global: globalConfig(),
+      global: globalConfig({ appList: [{ id: 'app-a', name: 'app-a' }] }),
     });
     await wrapper.setProps({ isShow: true });
     await flushPromises();
@@ -2001,9 +1994,7 @@ describe('成员管理：按成员', () => {
     setRoles([onlyRole]);
     const wrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [onlyRole], username: 'alice' },
       },
       global: globalConfig(),
@@ -2033,9 +2024,7 @@ describe('成员管理：按成员', () => {
     setRoles([first, second]);
     const wrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [first, second], username: 'alice' },
       },
       global: globalConfig(),
@@ -2062,9 +2051,7 @@ describe('成员管理：按成员', () => {
     setRoles([onlyRole]);
     const wrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [onlyRole], username: 'bob' },
       },
       global: globalConfig(),
@@ -2080,9 +2067,7 @@ describe('成员管理：按成员', () => {
 
     const singleWrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [onlyRole], username: 'alice' },
       },
       global: globalConfig(),
@@ -2092,9 +2077,7 @@ describe('成员管理：按成员', () => {
 
     const emptyWrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [], username: 'alice' },
       },
       global: globalConfig(),
@@ -2132,12 +2115,10 @@ describe('成员管理：按成员', () => {
     ] as unknown as EnvOutput[];
     const wrapper = mount(MemberPerspective, {
       props: {
-        appList,
         canManage: true,
-        envList,
         member: { roles: [prodDeployer, appOps], username: 'zhaoliu' },
       },
-      global: globalConfig(),
+      global: globalConfig({ appList, envList }),
     });
 
     expect(textOf(wrapper)).toContain('成员权限取所有角色的并集');
@@ -2213,9 +2194,7 @@ describe('成员管理：按成员', () => {
     setRoles([prodDeployer, appOps]);
     const wrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [prodDeployer, appOps], username: 'zhaoliu' },
       },
       global: globalConfig(),
@@ -2259,16 +2238,16 @@ describe('成员管理：按成员', () => {
     setRoles([appOps, viewer]);
     const wrapper = mount(MemberPerspective, {
       props: {
+        canManage: true,
+        member: { roles: [appOps, viewer], username: 'zhaoliu' },
+      },
+      global: globalConfig({
         appList: apps.map((displayName, index) => ({
           id: `app-${index}`,
           displayName,
           name: `app-${index}`,
         })) as unknown as AppInfoOutputObj[],
-        canManage: true,
-        envList: [],
-        member: { roles: [appOps, viewer], username: 'zhaoliu' },
-      },
-      global: globalConfig(),
+      }),
     });
     await clickAggregateView(wrapper);
     const aggregateText = textOf(wrapper);
@@ -2314,9 +2293,7 @@ describe('成员管理：按成员', () => {
 
     const wrapper = mount(MemberPerspective, {
       props: {
-        appList: [],
         canManage: true,
-        envList: [],
         member: { roles: [adminRole, prodDeployer], username: 'sre_tom' },
       },
       global: globalConfig(),
@@ -2344,7 +2321,7 @@ describe('成员管理：按成员', () => {
   it('当用户新增成员选择角色时，应只读展示该角色的生效范围与权限', async () => {
     setRoles([customRole]);
     const wrapper = mount(MemberAddSlider, {
-      props: { appList: [], canManage: false, envList: [], isShow: false },
+      props: { canManage: false, isShow: false },
       global: globalConfig(),
     });
     await wrapper.setProps({ isShow: true });
@@ -2378,7 +2355,7 @@ describe('成员管理：按成员', () => {
   it('当空间只有内置角色时，打开新增成员也不应预选角色', async () => {
     setRoles([builtinDeveloper]);
     const wrapper = mount(MemberAddSlider, {
-      props: { appList: [], canManage: false, envList: [], isShow: false },
+      props: { canManage: false, isShow: false },
       global: globalConfig(),
     });
     await wrapper.setProps({ isShow: true });
@@ -2410,8 +2387,8 @@ describe('成员管理：按成员', () => {
     });
     setRoles([envOnly]);
     const wrapper = mount(MemberAddSlider, {
-      props: { appList: [], canManage: false, envList, isShow: false },
-      global: globalConfig(),
+      props: { canManage: false, isShow: false },
+      global: globalConfig({ envList }),
     });
     await wrapper.setProps({ isShow: true });
     await flushPromises();
