@@ -196,11 +196,6 @@ function appSetKey(apps: EffectiveResource[]): string {
   return [...new Set(apps.map(app => app.id))].sort().join('\0');
 }
 
-/** 生成环境唯一 key：优先使用环境 id，缺失时回退 name */
-function envKeyOf(env: EffectiveResource): string {
-  return env.id || env.name;
-}
-
 /**
  * 判断 outer 环境范围是否覆盖 inner 环境范围（语义覆盖）：
  * 1. 按环境类型覆盖时不关心具体环境 id（类型范围天然包含该类型下的环境）；
@@ -234,7 +229,7 @@ function envScopeEquals(a: MergedEnvScope, b: MergedEnvScope, envList: EnvOutput
 function envScopeSignature(scope: MergedEnvScope): string {
   if (scope.mode === 'all') return 'ALL';
   const types = sortEnvTypes(scope.envTypes).join(',');
-  const envs = [...new Set(scope.envs.map(envKeyOf))].sort().join(',');
+  const envs = [...new Set(scope.envs.map(env => env.id))].sort().join(',');
   return `T:${types}|E:${envs}`;
 }
 
@@ -414,8 +409,7 @@ function mergeEnvScopes(
     for (const env of role.envScope.envs) {
       const type = resolveEnvType(env, envList);
       if (type && envTypeSet.has(type)) continue;
-      const key = envKeyOf(env);
-      if (!envMap.has(key)) envMap.set(key, env);
+      if (!envMap.has(env.id)) envMap.set(env.id, env);
     }
   }
 
@@ -469,10 +463,10 @@ function normalizeRoleEnvScope(role: EffectiveRole, envList: EnvOutput[]): Merge
   }
   const seen = new Map<string, EffectiveResource>();
   for (const env of role.envScope.envs) {
-    const key = envKeyOf(env);
-    if (!seen.has(key)) {
+    if (!seen.has(env.id)) {
       const resolvedType = resolveEnvType(env, envList);
-      seen.set(key, resolvedType && !env.type ? { ...env, type: resolvedType } : env);
+      const value: EffectiveResource = resolvedType && !env.type ? { ...env, type: resolvedType } : env;
+      seen.set(env.id, value);
     }
   }
   return {

@@ -111,9 +111,9 @@ export function computeMemberEffectivePermissions(
     const scopeKind = getPermissionScopeKind(key);
     return {
       key,
-      title: meta?.title || key,
-      description: meta?.description || '',
-      isAdminOnly: Boolean(meta?.isAdminOnly),
+      title: meta.title,
+      description: meta.description,
+      isAdminOnly: Boolean(meta.isAdminOnly),
       scopeKind,
       scopes: computeScopesForPermission(key, granting, envList),
     };

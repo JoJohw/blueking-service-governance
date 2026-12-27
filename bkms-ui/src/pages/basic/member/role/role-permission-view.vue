@@ -60,12 +60,13 @@
             size="small"
             theme="info"
           >
-            {{ $t('按环境生效')
-            }}<span
+            {{ $t('按环境生效') }}
+            <span
               class="scope-badge-env-suffix"
               :class="{ 'is-empty': envScopeBadgeEmpty }"
-              >{{ envScopeBadgeSuffix }}</span
             >
+              {{ envScopeBadgeSuffix }}
+            </span>
           </Tag>
         </div>
         <RolePermissionViewList :items="appEnvItems" />
@@ -186,10 +187,6 @@
     return map;
   });
 
-  /**
-   * 已授予权限集合；内置管理员额外包含前端展示用的「成员与角色管理」；
-   * 后续仅按已知权限分组展示，未登记的后端权限不兜底展示
-   */
   /** 当前角色已授予的权限集合（内置管理员额外包含成员与角色管理） */
   const grantedKeySet = computed(() => {
     const set = new Set(props.permissions);
@@ -199,8 +196,7 @@
     return set;
   });
 
-  /** 按权限表的固定顺序筛选已授权项，并附带展示名与说明 Tooltip */
-  /** 按权限表顺序筛选已授权项，并附带展示名与说明 Tooltip */
+  /** 按权限表固定顺序筛选已授权项，并附带展示名与说明 Tooltip；未登记的后端权限不兜底展示 */
   function buildItems(keys: readonly string[]): ViewPermissionItem[] {
     return keys
       .filter(key => grantedKeySet.value.has(key))
@@ -214,7 +210,6 @@
       });
   }
 
-  /** 按三张卡片分组展示 */
   /** 应用管理权限项 */
   const appEntityItems = computed(() => buildItems(APP_ENTITY_PERMISSION_KEYS));
   /** 部署与观测权限项 */

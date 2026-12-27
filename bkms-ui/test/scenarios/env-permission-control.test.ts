@@ -1812,8 +1812,8 @@ describe('成员管理：角色与权限', () => {
 
       const neutralBadgeEls = Array.from(rootOf(wrapper).querySelectorAll('.scope-badge-neutral'));
       const envBadgeEls = Array.from(rootOf(wrapper).querySelectorAll('.scope-badge-env'));
-      const neutralBadges = neutralBadgeEls.map(el => el.textContent?.trim());
-      const envBadges = envBadgeEls.map(el => el.textContent?.trim());
+      const neutralBadges = neutralBadgeEls.map(el => el.textContent?.replace(/\s+/g, ''));
+      const envBadges = envBadgeEls.map(el => el.textContent?.replace(/\s+/g, ''));
       for (const badge of [...neutralBadgeEls, ...envBadgeEls]) {
         expect(badge.className).toMatch(/small/);
       }
@@ -1938,7 +1938,7 @@ describe('成员管理：生效范围', () => {
     await flushPromises();
 
     expect(textOf(wrapper)).toContain('按环境类型：开发、测试');
-    expect(textOf(wrapper)).toContain('按环境生效：开发、测试');
+    expect(textOf(wrapper).replace(/\s+/g, '')).toContain('按环境生效：开发、测试');
     expect(textOf(wrapper)).not.toContain('按生效环境');
     expect(textOf(wrapper)).not.toContain('指定环境：');
   });
