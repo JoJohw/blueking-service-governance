@@ -72,13 +72,10 @@
             :filterable="false"
           >
             <Select.Option
-              v-for="item in envTypeList"
+              v-for="item in envTypeOptions"
               :key="item.id"
-              v-bk-tooltips="{
-                content: getEnvTypeDisabledTip(item.id),
-                disabled: !getEnvTypeDisabledTip(item.id),
-              }"
-              :disabled="!allowedEnvTypes.has(item.id)"
+              v-bk-tooltips="item.tooltip"
+              :disabled="item.disabled"
               :name="item.name"
               :value="item.id"
             >
@@ -210,14 +207,14 @@
           />
         </Form.FormItem>
         <Form.FormItem>
-          <PermissionButton
+          <!-- 入口已按 env.create 置灰，未授权类型选项也已禁用；提交不再用 PermissionButton 做二次拦截，权限变化由后端兜底 -->
+          <Button
             :loading="isLoading"
-            :permission="createPermission"
             theme="primary"
             @click="handleConfirm"
           >
             {{ $t('确定') }}
-          </PermissionButton>
+          </Button>
           <Button
             class="ml-[8px]"
             @click="handleClose"
@@ -343,14 +340,20 @@
   const formRef = ref();
   const envTypeList = Object.entries(envTypeMap).map(([id, config]) => ({ id, name: config.name }));
   const { getCreateEnvPermission } = useSpaceRolePermission();
-  const allowedEnvTypes = computed(
-    () => new Set(envTypeList.filter(item => getCreateEnvPermission(item.id).allowed).map(item => item.id)),
+  /** 每个环境类型一次算出权限结果，直接派生禁用态与 tooltip */
+  const envTypeOptions = computed(() =>
+    envTypeList.map(item => {
+      const permission = getCreateEnvPermission(item.id);
+      return {
+        ...item,
+        disabled: !permission.allowed,
+        tooltip: {
+          content: permission.message,
+          disabled: !permission.message,
+        },
+      };
+    }),
   );
-  function getEnvTypeDisabledTip(envType: string) {
-    if (allowedEnvTypes.value.has(envType)) return '';
-    return getCreateEnvPermission(envType).message;
-  }
-  const createPermission = computed(() => getCreateEnvPermission(formData.value.type || undefined));
   const rules = ref({
     name: [
       {

@@ -21,8 +21,6 @@
  * 空间 Token 有已接入集群 / 空间 Token 无已接入集群 / 平台 Token 沿用项目集群 → V = 3。
  * 模拟接口、路由及空间配置；选择器按 list 与 extension 契约渲染。
  */
-import { nextTick } from 'vue';
-
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/vue';
 import { mount } from '@vue/test-utils';
@@ -140,7 +138,7 @@ describe('新建环境：按空间 Token 开关选择集群', () => {
     expect(screen.queryByText('接入集群', { exact: true })).not.toBeInTheDocument();
   });
 
-  it('当无目标环境分类的创建权限时，应禁用提交并拦截创建请求', async () => {
+  it('当无目标环境分类的创建权限时，应禁用对应环境类型并给出提示', async () => {
     mocks.getCreateEnvPermission.mockImplementation((envType?: string) =>
       envType === 'production'
         ? { allowed: false, loading: false, message: '暂无 生产 环境的创建权限，请联系空间管理员申请。' }
@@ -160,15 +158,19 @@ describe('新建环境：按空间 Token 开关选择集群', () => {
     await wrapper.setProps({ isShow: true });
     const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
 
-    expect((state.allowedEnvTypes as Set<string>).has('production')).toBe(false);
-    expect((state.allowedEnvTypes as Set<string>).has('test')).toBe(true);
-
-    state.formData = { ...(state.formData as object), type: 'production' };
-    await nextTick();
-    expect((state.createPermission as { allowed: boolean }).allowed).toBe(false);
-    expect((state.createPermission as { message: string }).message).toBe(
-      '暂无 生产 环境的创建权限，请联系空间管理员申请。',
-    );
+    const options = state.envTypeOptions as {
+      disabled: boolean;
+      id: string;
+      tooltip: { content: string; disabled: boolean };
+    }[];
+    expect(options.find(item => item.id === 'production')).toMatchObject({
+      disabled: true,
+      tooltip: { content: '暂无 生产 环境的创建权限，请联系空间管理员申请。', disabled: false },
+    });
+    expect(options.find(item => item.id === 'test')).toMatchObject({
+      disabled: false,
+      tooltip: { content: '', disabled: true },
+    });
     wrapper.unmount();
   });
 });

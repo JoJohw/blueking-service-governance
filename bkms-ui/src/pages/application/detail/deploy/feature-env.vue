@@ -214,7 +214,7 @@
               <div class="flex items-center gap-[16px]">
                 <PermissionButton
                   v-if="row.canDeploy"
-                  :permission="row.permission"
+                  :permission="deployPermissionMap.get(row.id)"
                   text
                   theme="primary"
                   @click="emit('deploy', row.env)"
@@ -439,7 +439,6 @@
 
   import { type DeployableAppType, useDeployAPIs } from './use-deploy';
 
-  import type { PermissionResult } from '~/common/permissions';
   import type { AppType } from '~/composables/app-type';
 
   // 后端未返回部署状态时展示的兜底图标。
@@ -462,7 +461,6 @@
     id: string;
     name: string;
     namespace: string;
-    permission: PermissionResult;
     sourceEnvName: string;
     sourceEnvText: string;
   }
@@ -570,19 +568,6 @@
       const hasDeployRecord = deployStatuses.length > 0;
       // 未配置集群资源的环境无法部署；仅就绪且没有部署记录的环境展示首次部署入口。
       const canDeploy = !!env.name && env.status !== 'NotReady' && deployStatuses.length === 0;
-      const deployTarget =
-        env.id && env.name
-          ? {
-              id: env.id,
-              name: env.name,
-              displayName: env.displayName,
-              type: env.type,
-              kind: 'feature',
-              sourceEnv: env.sourceEnv,
-            }
-          : undefined;
-      const deployPermission = getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, deployTarget);
-
       return {
         canDeploy,
         env,
@@ -597,12 +582,32 @@
         sourceEnvText: env.sourceEnv?.displayName || env.sourceEnv?.name || '--',
         sourceEnvName: env.sourceEnv?.name || '',
         namespace: env.cluster?.namespace || '--',
-        permission: deployPermission,
         createdAtText: env.createdAt ? formatDateString(env.createdAt) : '--',
         destroyDisabled: !env.id || hasDeployRecord,
         destroyDisabledReason: hasDeployRecord ? 'deployed' : '',
       };
     }),
+  );
+
+  /** 按环境维度单独计算部署权限：权限变化时不触发整张展示行/搜索数据重算 */
+  const deployPermissionMap = computed(
+    () =>
+      new Map(
+        props.list.map(
+          env =>
+            [
+              env.id!,
+              getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, {
+                id: env.id!,
+                name: env.name!,
+                displayName: env.displayName,
+                type: env.type,
+                kind: 'feature',
+                sourceEnv: env.sourceEnv,
+              }),
+            ] as const,
+        ),
+      ),
   );
 
   // 列表仅支持按环境展示名称模糊搜索。
