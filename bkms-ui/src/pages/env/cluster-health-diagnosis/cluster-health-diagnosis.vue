@@ -345,6 +345,7 @@
   import { downloadBase64File, formatTimeByTimezone, generateFieldOptions } from '~/common/util';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { envDetailLocation } from '~/composables/use-env-manager';
+  import { FORBIDDEN_REASON, isForbiddenError, useForbiddenRedirect } from '~/composables/use-forbidden-redirect';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
   import useTableEmpty from '~/composables/use-table-empty';
   import useDynamicsHeight from '~/composables/use-table-height';
@@ -368,6 +369,7 @@
   const { t } = useI18n();
   const { createPlaceholder } = useSearchPlaceholder();
   const router = useRouter();
+  const { redirectTo403 } = useForbiddenRedirect();
   // 引入表格动态高度
   // 1. 响应式更新表格最大高度
   // 2. 让虚拟滚动生效，优化表格性能，解决limit较大时有明显卡顿问题
@@ -685,10 +687,18 @@
   // 导出诊断报告
   async function handleDownloadReport() {
     exportLoading.value = true;
-    const res = await BkintegrationsKubeinsightService.getLatestEnvReport({
-      envID: props.envId,
-      generatePDF: true,
-    }).finally(() => (exportLoading.value = false));
+    const res = await BkintegrationsKubeinsightService.getLatestEnvReport(
+      {
+        envID: props.envId,
+        generatePDF: true,
+      },
+      { needStatus: true },
+    )
+      .catch((error: unknown) => {
+        if (isForbiddenError(error)) redirectTo403(FORBIDDEN_REASON.ENV);
+        throw error;
+      })
+      .finally(() => (exportLoading.value = false));
     const mimeType = 'application/pdf';
     const fileName = `${res.clusterID}-${t('诊断报告')}.pdf`;
     const pdfData = (res?.pdfData as unknown as string) || '';
@@ -702,14 +712,19 @@
   async function handleGetList() {
     try {
       isLoading.value = true;
-      clusterData.value = await BkintegrationsKubeinsightService.getLatestEnvReport({
-        envID: props.envId,
-      });
+      clusterData.value = await BkintegrationsKubeinsightService.getLatestEnvReport(
+        { envID: props.envId },
+        { needStatus: true },
+      );
       if (clusterData.value?.abnormalItems) {
         pagination.value.count = clusterData.value?.abnormalItems.length;
       }
       clearErrorType();
-    } catch (error) {
+    } catch (error: unknown) {
+      if (isForbiddenError(error)) {
+        redirectTo403(FORBIDDEN_REASON.ENV);
+        return;
+      }
       console.error(error);
       setTypeToError();
     } finally {

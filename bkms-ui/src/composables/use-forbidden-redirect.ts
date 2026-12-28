@@ -25,6 +25,10 @@ export const FORBIDDEN_REASON = {
 
 export type ForbiddenReason = (typeof FORBIDDEN_REASON)[keyof typeof FORBIDDEN_REASON];
 
+export function isForbiddenError(error: unknown): boolean {
+  return error !== null && typeof error === 'object' && 'status' in error && error.status === 403;
+}
+
 /** 无权限时统一跳转 403 页，由 403 页按 reason 展示对应文案 */
 export function useForbiddenRedirect() {
   const router = useRouter();

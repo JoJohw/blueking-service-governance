@@ -226,6 +226,7 @@
   import { PERMISSION_KEY } from '~/common/permissions';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { envDetailLocation } from '~/composables/use-env-manager';
+  import { FORBIDDEN_REASON, isForbiddenError, useForbiddenRedirect } from '~/composables/use-forbidden-redirect';
   import useInterval from '~/composables/use-interval';
   import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
 
@@ -254,6 +255,8 @@
 
   const isLoading = ref(true);
   const envDetail = ref<EnvDetailOutput>({} as EnvDetailOutput);
+  const isForbidden = ref(false);
+  const { redirectTo403 } = useForbiddenRedirect();
   const { getEnvPermission } = useSpaceRolePermission();
   const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetail.value));
   const portPoolList = ref<PortPoolConfigOutputObj[]>([]);
@@ -273,8 +276,13 @@
   async function fetchEnvDetail() {
     if (!props.envId) return;
     try {
-      envDetail.value = await EnvService.getEnv({ envID: props.envId });
-    } catch {
+      envDetail.value = await EnvService.getEnv({ envID: props.envId }, { needStatus: true });
+    } catch (error: unknown) {
+      if (isForbiddenError(error)) {
+        isForbidden.value = true;
+        redirectTo403(FORBIDDEN_REASON.ENV);
+        return;
+      }
       envDetail.value = {} as EnvDetailOutput;
     }
   }
@@ -382,6 +390,7 @@
 
   onMounted(async () => {
     await fetchEnvDetail();
+    if (isForbidden.value) return;
     fetchPortPools();
     startPoll();
   });
