@@ -1,0 +1,77 @@
+/*
+ * TencentBlueKing is pleased to support the open source community by making
+ * 蓝鲸智云 - 服务治理 (BlueKing Service Governance) available.
+ * Copyright (C) Tencent. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *  http://opensource.org/licenses/MIT
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * We undertake not to change the open source license (MIT license) applicable
+ * to the current version of the project delivered to anyone in the future.
+ */
+
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAppDetail } from '~/stores/app-detail';
+import { usePermissionStore } from '~/stores/permission';
+import { useSpaceStore } from '~/stores/space';
+
+const mocks = vi.hoisted(() => ({
+  listAppEnvs: vi.fn(),
+  listWorkspaceRoles: vi.fn(),
+}));
+
+vi.mock('~/api/modules/v1/env', () => ({ EnvService: { listAppEnvs: mocks.listAppEnvs } }));
+vi.mock('~/api/modules/v1/workspace', () => ({
+  WorkspaceService: { listWorkspaceRoles: mocks.listWorkspaceRoles },
+}));
+
+describe('permission store', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.listAppEnvs.mockReset().mockResolvedValue([]);
+    mocks.listWorkspaceRoles.mockReset().mockResolvedValue({ data: [], permissions: [] });
+
+    useSpaceStore().currentSpace = 'ws-a';
+    useAppDetail().updateAppID('app-a');
+  });
+
+  it('空间角色权限在同一空间复用已加载结果', async () => {
+    const store = usePermissionStore();
+
+    await store.ensureWorkspacePermission('ws-a');
+    await store.ensureWorkspacePermission('ws-a');
+
+    expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1);
+    expect(mocks.listWorkspaceRoles).toHaveBeenCalledWith({ workspaceID: 'ws-a' }, { needRes: true });
+  });
+
+  it('普通应用权限只加载可见环境列表', async () => {
+    const store = usePermissionStore();
+
+    await store.ensureAppPermission();
+
+    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1);
+    expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a' });
+  });
+
+  it('部署入口显式要求时才加载可部署环境范围', async () => {
+    const store = usePermissionStore();
+
+    await store.ensureAppPermission({ withDeploy: true });
+
+    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2);
+    expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a' });
+    expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a', perm: 'deploy' });
+  });
+
+  it('同一个 Pinia 实例返回同一个统一权限 store', () => {
+    expect(usePermissionStore()).toBe(usePermissionStore());
+  });
+});
