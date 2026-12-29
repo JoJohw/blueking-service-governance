@@ -18,9 +18,11 @@
 
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PERMISSION_KEY } from '~/common/permissions';
 import { useAppDetail } from '~/stores/app-detail';
 import { usePermissionStore } from '~/stores/permission';
 import { useSpaceStore } from '~/stores/space';
+import { useUserStore } from '~/stores/user';
 
 const mocks = vi.hoisted(() => ({
   listAppEnvs: vi.fn(),
@@ -40,6 +42,7 @@ describe('permission store', () => {
 
     useSpaceStore().currentSpace = 'ws-a';
     useAppDetail().updateAppID('app-a');
+    useUserStore().setUserInfo({ user_id: 'alice' });
   });
 
   it('空间角色权限在同一空间复用已加载结果', async () => {
@@ -73,5 +76,27 @@ describe('permission store', () => {
 
   it('同一个 Pinia 实例返回同一个统一权限 store', () => {
     expect(usePermissionStore()).toBe(usePermissionStore());
+  });
+
+  it('通过统一 check 出口按权限类型计算创建环境权限', async () => {
+    mocks.listWorkspaceRoles.mockResolvedValue({
+      data: [
+        {
+          appScope: { apps: [], mode: 'all' },
+          envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+          members: ['alice'],
+          name: '测试角色',
+          permissions: ['env.create'],
+          roleCode: 'custom',
+        },
+      ],
+      permissions: ['env.create'],
+    });
+    const store = usePermissionStore();
+    await store.ensureWorkspacePermission('ws-a');
+    expect(useUserStore().currentUsername).toBe('alice');
+    expect(store.workspaceRole.roles[0]?.members).toEqual(['alice']);
+    expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'test' })).toMatchObject({ allowed: true });
+    expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'production' })).toMatchObject({ allowed: false });
   });
 });

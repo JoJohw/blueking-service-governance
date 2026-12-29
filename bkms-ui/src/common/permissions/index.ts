@@ -18,4 +18,6 @@
 
 /** 公共权限能力统一出口：配置目录（catalog）与权限规则（rules） */
 export * from './catalog';
+export * from './message';
 export * from './rules';
+export * from './types';
