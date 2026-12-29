@@ -48,7 +48,6 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PERMISSION_KEY, PERMISSION_LIST } from '../../src/common/permissions';
-import { useSpaceRolePermission } from '../../src/composables/use-space-role-permission';
 import Observation from '../../src/pages/application/detail/observation.vue';
 import { MEMBER_RESOURCES_KEY } from '../../src/pages/basic/member/composables/use-member-resources';
 import MemberIndex from '../../src/pages/basic/member/index.vue';
@@ -61,7 +60,7 @@ import MemberAddSlider from '../../src/pages/basic/member/user/member-add-slider
 import MemberPerspective from '../../src/pages/basic/member/user/member-perspective.vue';
 import MemberTable from '../../src/pages/basic/member/user/member-table.vue';
 import EnvList from '../../src/pages/env/env.vue';
-import { useAppEnvPermissionStore } from '../../src/stores/app-env-permission';
+import { usePermissionStore } from '../../src/stores/permission';
 import { useSpaceRolesStore } from '../../src/stores/space-roles';
 import { useUserNameStore } from '../../src/stores/user-name';
 import { i18nGlobalMocks } from '../helpers/mock-i18n';
@@ -2406,8 +2405,15 @@ describe('发布入口：部署与观测权限', () => {
     mocks.appDetail.appID = appID;
     const Harness = defineComponent({
       setup(_props, { expose }) {
-        const api = useSpaceRolePermission();
-        expose(api);
+        const permissionStore = usePermissionStore();
+        expose({
+          getPermission: permissionStore.check,
+          getEnvPermission: permissionStore.check,
+          getCreateEnvPermission: (envType?: string) =>
+            permissionStore.check(PERMISSION_KEY.ENV_CREATE, envType ? { envType } : undefined),
+          getDeployPermission: () => permissionStore.check(PERMISSION_KEY.ENV_DEPLOY),
+          getAppPermission: permissionStore.check,
+        });
         return () => h('div');
       },
     });
@@ -2652,7 +2658,7 @@ describe('发布入口：部署与观测权限', () => {
     mocks.appDetail.appID = 'app-dedupe';
     const Child = defineComponent({
       setup() {
-        useSpaceRolePermission();
+        usePermissionStore();
         return () => h('div');
       },
     });
@@ -2667,95 +2673,6 @@ describe('发布入口：部署与观测权限', () => {
     const calls = mocks.listAppEnvs.mock.calls.filter(call => call[0]?.appID === 'app-dedupe');
     expect(calls).toHaveLength(2);
     expect(calls.filter(call => call[0]?.perm === 'deploy')).toHaveLength(1);
-  });
-
-  it('可部署环境结果不应跨加载复用，envList 保持缓存', async () => {
-    setActivePinia(createPinia());
-    mocks.listAppEnvs.mockResolvedValue([]);
-    const store = useAppEnvPermissionStore();
-    await store.loadAppEnvPermission('app-cache-check');
-    await store.loadAppEnvPermission('app-cache-check');
-
-    const calls = mocks.listAppEnvs.mock.calls.filter(call => call[0]?.appID === 'app-cache-check');
-    expect(calls.filter(call => !call[0]?.perm)).toHaveLength(1);
-    expect(calls.filter(call => call[0]?.perm === 'deploy')).toHaveLength(2);
-  });
-
-  it('refreshEnvList 应刷新当前应用的环境列表缓存', async () => {
-    setActivePinia(createPinia());
-    let envCalls = 0;
-    mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) => {
-      if (params?.perm === 'deploy') return Promise.resolve([]);
-      envCalls += 1;
-      return Promise.resolve(
-        envCalls === 1
-          ? [{ id: 'env-old', name: 'old', displayName: '旧环境', type: 'test' }]
-          : [
-              {
-                id: 'env-new',
-                name: 'new',
-                displayName: '新环境',
-                kind: 'feature',
-                ownerAppID: 'app-refresh',
-                status: 'Ready',
-                type: 'test',
-              },
-            ],
-      );
-    });
-    const store = useAppEnvPermissionStore();
-    await store.loadAppEnvPermission('app-refresh');
-    expect(store.envList.map(env => env.name)).toEqual(['old']);
-
-    await store.refreshEnvList();
-    expect(envCalls).toBe(2);
-    expect(store.envList.map(env => env.name)).toEqual(['new']);
-  });
-
-  it('同应用重新加载可部署环境时应保留旧集合用于展示并进入 loading，不沿用旧结果放行', async () => {
-    setActivePinia(createPinia());
-    mocks.listAppEnvs.mockResolvedValue([{ id: 'env-prod', name: 'prod', type: 'production' }]);
-    const store = useAppEnvPermissionStore();
-    await store.loadAppEnvPermission('app-keep');
-    expect(store.deployableEnvsLoaded).toBe(true);
-    expect(store.deployableEnvNames.has('prod')).toBe(true);
-
-    let resolveDeploy: ((value: EnvOutput[]) => void) | undefined;
-    mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) =>
-      params?.perm === 'deploy'
-        ? new Promise<EnvOutput[]>(resolve => {
-            resolveDeploy = resolve;
-          })
-        : Promise.resolve([]),
-    );
-    const promise = store.loadAppEnvPermission('app-keep');
-    expect(store.deployableEnvsLoaded).toBe(false);
-    expect(store.deployableEnvsLoading).toBe(true);
-    expect(store.deployableEnvNames.has('prod')).toBe(true);
-    resolveDeploy?.([{ id: 'env-test', name: 'test', type: 'test' }]);
-    await promise;
-    expect(store.deployableEnvsLoaded).toBe(true);
-    expect(store.deployableEnvsLoading).toBe(false);
-    expect(store.deployableEnvNames.has('prod')).toBe(false);
-    expect(store.deployableEnvNames.has('test')).toBe(true);
-  });
-
-  it('环境列表加载失败不应标记已加载，下一次加载应重试', async () => {
-    setActivePinia(createPinia());
-    let envAttempts = 0;
-    mocks.listAppEnvs.mockImplementation((params?: { perm?: string }) => {
-      if (params?.perm === 'deploy') return Promise.resolve([]);
-      envAttempts += 1;
-      if (envAttempts === 1) return Promise.reject(new Error('env list failed'));
-      return Promise.resolve([{ id: 'env-prod', name: 'prod', type: 'production' }]);
-    });
-    const store = useAppEnvPermissionStore();
-    await store.loadAppEnvPermission('app-env-retry');
-    expect(store.envList).toEqual([]);
-    expect(envAttempts).toBe(1);
-    await store.loadAppEnvPermission('app-env-retry');
-    expect(envAttempts).toBe(2);
-    expect(store.envList).toHaveLength(1);
   });
 
   it('角色列表加载失败时非部署权限也应提示权限加载失败', async () => {

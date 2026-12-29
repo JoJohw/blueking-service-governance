@@ -18,12 +18,12 @@
 
 <!--
   设计理念：把权限结果的“展示形态”从业务中解耦出来。
-  - 视觉解耦：hook 只算权限结果，页面直接把 PermissionResult 传给 permission；
-    组件统一收敛 disabled / loading / tooltip / 点击拦截，不依赖 store/hook。
+  - 视觉解耦：页面直接把 PermissionResult 传给 permission；
+    组件统一收敛 disabled / loading / tooltip / 点击拦截。
   - 权限从属：业务条件与权限状态取或，权限只能收紧不能解除业务限制；
     无权限且权限提示存在时优先展示权限提示，否则展示外部业务 tooltip。
   - 空目标忽略：permission 省略或 ignorePermission 为 true 表示尚未选择目标应用/环境，
-    hook 对空目标的“无权限”不是真正拒绝，跳过权限状态只保留页面自身禁用逻辑。
+    空目标的“无权限”不是真正拒绝，跳过权限状态只保留页面自身禁用逻辑。
 -->
 <template>
   <component
@@ -59,7 +59,7 @@
     /** 页面自身的业务禁用条件，与权限禁用取或 */
     disabled?: boolean;
     /**
-     * 忽略权限校验：没有目标应用/环境时 hook 会判成无权限，不能当成权限拒绝；
+     * 忽略权限校验：没有目标应用/环境时不能当成权限拒绝；
      * 例如尚未选择环境、环境名尚为空时，组件跳过权限的 disabled/loading/tooltip，
      * 只保留页面自身条件（如 !curEnv）。
      */
@@ -68,7 +68,7 @@
     is?: Component | string;
     /** 页面自身 loading，与权限 loading 取或 */
     loading?: boolean;
-    /** 权限判定结果，由 useSpaceRolePermission 直接产出后传入 */
+    /** 权限判定结果，由页面权限 store 产出后传入 */
     permission?: PermissionResult;
   }
 
