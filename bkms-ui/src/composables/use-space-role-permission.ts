@@ -58,9 +58,9 @@ export function useSpaceRolePermission() {
   const standardEnvMap = computed(() => buildStandardEnvMap(appEnvStore.envList));
 
   /** 角色数据是否仍在加载；失败由 rolesError 表达，不再一直停留在加载中 */
-  const rolesLoading = computed(() => !spaceRolesStore.hasLoaded && !spaceRolesStore.error);
+  const rolesLoading = computed(() => spaceRolesStore.loadStatus.isLoading);
   /** 角色列表加载失败状态 */
-  const rolesError = computed(() => spaceRolesStore.error);
+  const rolesError = computed(() => spaceRolesStore.loadStatus.isError);
   /** 可部署环境权限加载中（每次加载都会重新拉取，期间不沿用旧权限结果） */
   const deployLoading = computed(() => appEnvStore.deployableEnvsLoading);
 
@@ -83,8 +83,8 @@ export function useSpaceRolePermission() {
 
   /** 角色权限尚未就绪时的统一加载/失败结果 */
   function rolesPendingResult(): null | PermissionResult {
-    if (spaceRolesStore.error) return rolesLoadFailedResult();
-    if (!spaceRolesStore.hasLoaded) return permissionLoadingResult();
+    if (spaceRolesStore.loadStatus.isError) return rolesLoadFailedResult();
+    if (!spaceRolesStore.loadStatus.isLoaded) return permissionLoadingResult();
     return null;
   }
 

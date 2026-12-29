@@ -22,6 +22,7 @@ import { PERMISSION_KEY } from '~/common/permissions';
 import { useAppDetail } from '~/stores/app-detail';
 import { usePermissionStore } from '~/stores/permission';
 import { useSpaceStore } from '~/stores/space';
+import { useSpaceRolesStore } from '~/stores/space-roles';
 import { useUserStore } from '~/stores/user';
 
 import type { PermissionRole } from '~/common/permissions/rules';
@@ -110,6 +111,28 @@ describe('permission store', () => {
 
     store.check(PERMISSION_KEY.ENV_DEPLOY, env);
     expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2);
+  });
+
+  it('权限判断和成员管理共用一份角色请求与缓存', async () => {
+    const memberRolesStore = useSpaceRolesStore();
+    const permissionStore = usePermissionStore();
+    const roles: PermissionRole[] = [
+      {
+        appScope: { apps: [], mode: 'all' },
+        envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+        members: ['alice'],
+        name: '测试角色',
+        permissions: ['env.create'],
+        roleCode: 'custom',
+      },
+    ];
+
+    await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalled());
+    permissionStore.updateCache({ roles, type: 'workspace-roles', workspaceID: 'ws-a' });
+
+    expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1);
+    expect(memberRolesStore.roles).toEqual(roles);
+    expect(permissionStore.check(PERMISSION_KEY.ENV_CREATE, { envType: 'test' })).toMatchObject({ allowed: true });
   });
 
   it('同一个 Pinia 实例返回同一个统一权限 store', () => {

@@ -35,10 +35,8 @@ const mocks = vi.hoisted(() => ({
     updateCurrentSpace: vi.fn(),
   },
   spaceRolesStore: {
-    error: null as Error | null,
     fetchRolesList: vi.fn(async () => {}),
-    hasLoaded: true,
-    loading: false,
+    loadStatus: { isError: false, isLoading: false },
     roles: [] as unknown[],
   },
   userStore: { currentUsername: 'me' },

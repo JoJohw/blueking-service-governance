@@ -24,10 +24,10 @@ import { canUsePermission } from '~/common/permissions/rules';
 import { buildStandardEnvMap, getFeatureSourceEnv } from '~/composables/use-env-manager';
 import { useAppDetail } from '~/stores/app-detail';
 import { useSpaceStore } from '~/stores/space';
+import { useSpaceRolesStore } from '~/stores/space-roles';
 import { useUserStore } from '~/stores/user';
 
 import { createAppEnvAccessSource } from './app-env-access-source';
-import { createWorkspaceRoleSource } from './workspace-role-source';
 
 import type { EnvOutput } from '~/@types/v1/env';
 import type { PermissionKey, PermissionResult } from '~/common/permissions';
@@ -47,17 +47,17 @@ type PermissionCheckArgs<K extends PermissionKey> =
 /**
  * 权限数据与结果统一入口。
  *
- * workspaceRoleSource 提供角色原始数据，appEnvAccessSource 提供服务端环境范围；
- * 本 store 只编排数据源并暴露 check(permission, target)，不按页面新增权限方法。
+ * spaceRolesStore 提供共享角色数据，appEnvAccessSource 提供服务端环境范围；
+ * 本 store 负责权限计算并暴露 check(permission, target)，不按页面新增权限方法。
  * 角色范围计算继续委托 common/permissions/rules.ts，部署范围直接使用服务端结果。
  */
 export const usePermissionStore = defineStore('permission', () => {
   const appDetailStore = useAppDetail();
-  const workspaceRoleSource = createWorkspaceRoleSource();
+  const spaceRolesStore = useSpaceRolesStore();
   const appEnvAccessSource = createAppEnvAccessSource();
   const spaceStore = useSpaceStore();
   const userStore = useUserStore();
-  const workspaceRoleError = computed(() => workspaceRoleSource.loadStatus.isError.value);
+  const workspaceRoleError = computed(() => spaceRolesStore.loadStatus.isError);
   const appEnvAccessError = computed(
     () => appEnvAccessSource.envLoadStatus.isError.value || appEnvAccessSource.deployLoadStatus.isError.value,
   );
@@ -69,14 +69,14 @@ export const usePermissionStore = defineStore('permission', () => {
   }
 
   function rolesPendingResult(): null | PermissionResult {
-    if (workspaceRoleSource.loadStatus.isError.value) {
+    if (spaceRolesStore.loadStatus.isError) {
       return {
         allowed: false,
         loading: false,
         message: buildPermissionMessage({ source: 'workspace', state: 'error' }),
       };
     }
-    if (!workspaceRoleSource.loadStatus.isLoaded.value) return permissionLoadingResult();
+    if (!spaceRolesStore.loadStatus.isLoaded) return permissionLoadingResult();
     return null;
   }
 
@@ -155,7 +155,7 @@ export const usePermissionStore = defineStore('permission', () => {
   function updateCache(update: PermissionCacheUpdate) {
     switch (update.type) {
       case 'workspace-roles':
-        workspaceRoleSource.updateRoles(update.workspaceID, update.roles);
+        spaceRolesStore.updateRoles(update.workspaceID, update.roles);
         break;
       case 'app-env-list':
         appEnvAccessSource.updateEnvList(update.appID, update.envList);
@@ -167,7 +167,9 @@ export const usePermissionStore = defineStore('permission', () => {
   }
 
   function retryWorkspaceRoles() {
-    return workspaceRoleSource.loadWorkspaceRoles();
+    const workspaceID = spaceStore.currentSpace || spaceRolesStore.workspaceID;
+    if (!workspaceID) return;
+    return spaceRolesStore.fetchRolesList(workspaceID);
   }
 
   function retryAppEnvAccess() {
@@ -199,7 +201,7 @@ export const usePermissionStore = defineStore('permission', () => {
     const pending = rolesPendingResult();
     if (pending) return pending;
 
-    const roles = workspaceRoleSource.roles.value as PermissionRole[];
+    const roles = spaceRolesStore.roles as PermissionRole[];
     const typedTarget = effectiveTarget as PermissionTargetMap[K];
     const roleTarget = typedTarget && 'id' in typedTarget ? toRoleTarget(typedTarget) : typedTarget;
     const allowed = canUsePermission(roles, userStore.currentUsername, permission, roleTarget as RoleTarget);
@@ -215,13 +217,6 @@ export const usePermissionStore = defineStore('permission', () => {
    * [权限同步] 根据上下文准备对应数据源。
    * 空间变化只加载角色；应用变化只加载可见环境，部署范围由 check 内部按需加载。
    */
-  watch(
-    () => spaceStore.currentSpace,
-    () => {
-      workspaceRoleSource.loadWorkspaceRoles();
-    },
-    { immediate: true },
-  );
   watch(
     () => appDetailStore.appID,
     () => {

@@ -20,8 +20,8 @@ import { ref, watch } from 'vue';
 
 import { defineStore } from 'pinia';
 import { WorkspaceService } from '~/api/modules/v1/workspace';
+import { useLoadStatus } from '~/composables/use-load-status';
 import { useRequestDedup } from '~/composables/use-request-dedup';
-import { useAppDetail } from '~/stores/app-detail';
 import { useSpaceStore } from '~/stores/space';
 
 import type { ListWorkspaceRolesOutput, ListWorkspaceRolesRequest, RoleOutputObj } from '~/@types/v1/workspace';
@@ -35,69 +35,66 @@ function normalizeSpaceRoles(value: RoleOutputObj[]): RoleOutputObj[] {
 
 /** 空间角色。角色配置页和各个发布入口共用一份，改完立刻反映到按钮上 */
 export const useSpaceRolesStore = defineStore('spaceRoles', () => {
-  const appDetailStore = useAppDetail();
   const spaceStore = useSpaceStore();
 
-  const hasLoaded = ref(false);
-  const loading = ref(false);
-  const error = ref(false);
+  const loadStatus = useLoadStatus();
   const permissions = ref<string[]>([]);
   const roles = ref<RoleOutputObj[]>([]);
   const workspaceID = ref('');
+  const requestDedup = useRequestDedup();
 
-  const requestGuard = useRequestDedup();
+  function resetWorkspaceContext(targetWorkspaceID: string) {
+    if (workspaceID.value === targetWorkspaceID) return;
+    requestDedup.invalidate();
+    workspaceID.value = targetWorkspaceID;
+    loadStatus.reset();
+    roles.value = [];
+    permissions.value = [];
+  }
 
-  async function fetchRolesList(targetWorkspaceID: string, force = true) {
-    if (!targetWorkspaceID) return;
-    // 同一空间已加载且非强制刷新时复用缓存，避免重复请求
-    if (!force && workspaceID.value === targetWorkspaceID && hasLoaded.value) return;
-    const seq = requestGuard.next();
-    // 切换空间时先清空，避免请求在途时用旧空间角色判定新空间权限
-    if (workspaceID.value !== targetWorkspaceID) {
-      hasLoaded.value = false;
-      roles.value = [];
-      permissions.value = [];
-    }
-    error.value = false;
-    loading.value = true;
+  async function requestRoles(targetWorkspaceID: string, seq: number) {
+    loadStatus.start();
     try {
       const res = await WorkspaceService.listWorkspaceRoles<ListWorkspaceRolesRequest, ListWorkspaceRolesOutput>(
         { workspaceID: targetWorkspaceID },
         { needRes: true },
       );
-      // 过期响应直接丢弃，避免先发后到的旧空间数据覆盖新空间
-      if (!requestGuard.isCurrent(seq)) return;
+      if (!requestDedup.isCurrent(seq)) return;
       permissions.value = res.permissions ?? [];
       roles.value = normalizeSpaceRoles(res.data ?? []);
-      hasLoaded.value = true;
-      error.value = false;
-      workspaceID.value = targetWorkspaceID;
+      loadStatus.succeed();
     } catch {
-      if (!requestGuard.isCurrent(seq)) return;
-      /** 同空间已有可用数据时保留旧数据，避免瞬时刷新失败导致全站权限按钮不可用 */
-      if (!hasLoaded.value || workspaceID.value !== targetWorkspaceID) {
-        permissions.value = [];
-        roles.value = [];
-        hasLoaded.value = false;
-        error.value = true;
-      }
-      workspaceID.value = targetWorkspaceID;
-    } finally {
-      if (requestGuard.isCurrent(seq)) loading.value = false;
+      if (!requestDedup.isCurrent(seq)) return;
+      permissions.value = [];
+      roles.value = [];
+      loadStatus.fail();
     }
+  }
+
+  function updateRoles(targetWorkspaceID: string, nextRoles: RoleOutputObj[]) {
+    if (workspaceID.value !== targetWorkspaceID) return;
+    requestDedup.invalidate();
+    roles.value = normalizeSpaceRoles(nextRoles);
+    loadStatus.succeed();
+  }
+
+  function fetchRolesList(targetWorkspaceID: string, force = true) {
+    if (!targetWorkspaceID) return;
+    if (!force && workspaceID.value === targetWorkspaceID && loadStatus.status.value === 'loaded') return;
+    resetWorkspaceContext(targetWorkspaceID);
+    return requestDedup.run(targetWorkspaceID, seq => requestRoles(targetWorkspaceID, seq));
   }
 
   /**
    * 跟随当前空间自动加载角色列表，切换空间后重新拉取。
-   * 以路由所在的当前空间为准：appDetail 离开应用详情页不会清空，优先取它会用到过期空间。
    */
   watch(
-    () => spaceStore.currentSpace || appDetailStore.appDetail?.workspaceID,
+    () => spaceStore.currentSpace,
     workspaceID => {
       if (workspaceID) void fetchRolesList(workspaceID, false);
     },
     { immediate: true },
   );
 
-  return { error, fetchRolesList, hasLoaded, loading, permissions, roles, workspaceID };
+  return { fetchRolesList, loadStatus, permissions, roles, updateRoles, workspaceID };
 });

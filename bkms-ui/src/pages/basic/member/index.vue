@@ -136,7 +136,7 @@
               class="flex-1 min-h-0 flex flex-col"
             >
               <ContentSkeleton
-                :loading="spaceRolesStore.loading"
+                :loading="spaceRolesStore.loadStatus.isLoading"
                 theme="gray"
               >
                 <template #loading>
@@ -308,7 +308,7 @@
               :can-manage="canManage"
               :error="memberListError"
               :loading="memberListLoading"
-              :menu-loading="spaceRolesStore.loading"
+              :menu-loading="spaceRolesStore.loadStatus.isLoading"
               :role-filter="activeId"
               :users="workspaceUsers"
               @add-member="isAddMemberShow = true"
@@ -469,8 +469,8 @@
    */
   const pageLoading = computed(() => {
     if (initLoading.value) return true;
-    if (spaceRolesStore.error) return false;
-    return !spaceRolesStore.hasLoaded;
+    if (spaceRolesStore.loadStatus.isError) return false;
+    return !spaceRolesStore.loadStatus.isLoaded;
   });
   /** 管理权限取自工作空间详情，角色列表本身不包含这个信息 */
   const canManage = computed(() => Boolean(workspace.value?.currentUserIsSpaceAdmin));

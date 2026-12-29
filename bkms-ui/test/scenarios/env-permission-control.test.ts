@@ -438,7 +438,8 @@ function setRoles(roles: RoleOutputObj[], hasLoaded = true) {
   // 先配 mock 再取 store：store 的 watch(immediate) 会立刻 fetch，需拿到这份数据而不是空 mock
   mocks.listWorkspaceRoles.mockResolvedValue({ data: roles, permissions });
   const spaceRolesStore = useSpaceRolesStore();
-  spaceRolesStore.hasLoaded = hasLoaded;
+  if (hasLoaded) spaceRolesStore.loadStatus.succeed();
+  else spaceRolesStore.loadStatus.fail();
   spaceRolesStore.permissions = permissions;
   spaceRolesStore.roles = roles;
   spaceRolesStore.workspaceID = 'ws-1';
