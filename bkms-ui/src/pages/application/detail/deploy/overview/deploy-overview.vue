@@ -378,6 +378,7 @@
   import { Button, Popover, Radio, SearchSelect, Tag } from 'bkui-vue';
   import { Plus } from 'bkui-vue/lib/icon';
   import { APP_DEPLOY_STATUS } from '~/common/enums/deploy';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import CustomFilter from '~/components/custom-filter.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import Skeleton from '~/components/skeleton/skeleton.vue';
@@ -387,11 +388,11 @@
   import { useElementHeight } from '~/composables/use-element-height';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useTableSettings } from '~/composables/use-table-settings';
   import { formatRelativeTimeWithTooltip } from '~/composables/use-time';
   import AutoScaleTag from '~/pages/application/detail/components/auto-scale-tag.vue';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import StatIcon from './stat-icon.vue';
   import { type DeployOverviewDeployTarget, type DeployOverviewRow, useDeployOverview } from './use-deploy-overview';
@@ -408,12 +409,12 @@
   }>();
 
   const appDetailStore = useAppDetail();
-  const { getDeployPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const { createPlaceholder } = useSearchPlaceholder();
   const tableRef = ref();
   const tableContentRef = ref<HTMLElement | null>(null);
   const canAddDeploy = computed(() => isAppModelAppType(appDetailStore.appType));
-  const overviewDeployPermission = computed(() => getDeployPermission());
+  const overviewDeployPermission = computed(() => permissionStore.check(PERMISSION_KEY.ENV_DEPLOY));
 
   function handleOverviewDeploy() {
     emit('deploy', deployTargets.value);

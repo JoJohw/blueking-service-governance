@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 
 import { defineStore } from 'pinia';
 import { buildPermissionMessage, PERMISSION_KEY } from '~/common/permissions';
@@ -57,6 +57,12 @@ export const usePermissionStore = defineStore('permission', () => {
   const appEnvAccessSource = createAppEnvAccessSource();
   const spaceStore = useSpaceStore();
   const userStore = useUserStore();
+  const workspaceRoleError = computed(() => workspaceRoleSource.loadStatus.isError.value);
+  const appEnvAccessError = computed(
+    () => appEnvAccessSource.envLoadStatus.isError.value || appEnvAccessSource.deployLoadStatus.isError.value,
+  );
+  const envList = computed(() => appEnvAccessSource.envList.value);
+  const deployableEnvNames = computed(() => appEnvAccessSource.deployableEnvNames.value);
 
   function permissionLoadingResult(): PermissionResult {
     return { allowed: false, loading: true, message: buildPermissionMessage({ state: 'loading' }) };
@@ -96,7 +102,7 @@ export const usePermissionStore = defineStore('permission', () => {
   }
 
   /** 部署权限直接消费服务端 perm=deploy 结果，不再用角色规则重复推导。 */
-  function getDeployPermission(target: PermissionEnvTarget): PermissionResult {
+  function getDeployPermission(target?: PermissionEnvTarget): PermissionResult {
     appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
     if (appEnvAccessSource.envLoadStatus.isLoading.value || appEnvAccessSource.deployLoadStatus.isLoading.value) {
       return permissionLoadingResult();
@@ -117,6 +123,16 @@ export const usePermissionStore = defineStore('permission', () => {
     }
     if (!appEnvAccessSource.envLoadStatus.isLoaded.value || !appEnvAccessSource.deployLoadStatus.isLoaded.value) {
       return permissionLoadingResult();
+    }
+
+    if (!target) {
+      const allowed =
+        appEnvAccessSource.envList.value.length > 0 && appEnvAccessSource.deployableEnvNames.value.size > 0;
+      return {
+        allowed,
+        loading: false,
+        message: allowed ? '' : buildPermissionMessage({ permission: PERMISSION_KEY.ENV_DEPLOY, state: 'denied' }),
+      };
     }
 
     const sourceEnv =
@@ -150,6 +166,25 @@ export const usePermissionStore = defineStore('permission', () => {
     }
   }
 
+  function retryWorkspaceRoles() {
+    return workspaceRoleSource.loadWorkspaceRoles();
+  }
+
+  function retryAppEnvAccess() {
+    return appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
+  }
+
+  function getDefaultTarget(permission: PermissionKey) {
+    if (
+      permission === PERMISSION_KEY.APP_DELETE ||
+      permission === PERMISSION_KEY.APP_EDIT ||
+      permission === PERMISSION_KEY.APP_VIEW
+    ) {
+      return { appID: appDetailStore.appID };
+    }
+    return undefined;
+  }
+
   /**
    * 唯一业务查询出口；target 由 permission key 在类型层约束。
    * 1. 部署权限直接读取服务端返回的可部署环境范围；
@@ -159,12 +194,13 @@ export const usePermissionStore = defineStore('permission', () => {
    */
   function check<K extends PermissionKey>(permission: K, ...args: PermissionCheckArgs<K>): PermissionResult {
     const [target] = args;
-    if (permission === PERMISSION_KEY.ENV_DEPLOY) return getDeployPermission(target as PermissionEnvTarget);
+    const effectiveTarget = target ?? getDefaultTarget(permission);
+    if (permission === PERMISSION_KEY.ENV_DEPLOY) return getDeployPermission(effectiveTarget as PermissionEnvTarget);
     const pending = rolesPendingResult();
     if (pending) return pending;
 
     const roles = workspaceRoleSource.roles.value as PermissionRole[];
-    const typedTarget = target as PermissionTargetMap[K];
+    const typedTarget = effectiveTarget as PermissionTargetMap[K];
     const roleTarget = typedTarget && 'id' in typedTarget ? toRoleTarget(typedTarget) : typedTarget;
     const allowed = canUsePermission(roles, userStore.currentUsername, permission, roleTarget as RoleTarget);
     const envTarget = typedTarget && 'id' in typedTarget ? (typedTarget as PermissionEnvTarget) : undefined;
@@ -194,5 +230,14 @@ export const usePermissionStore = defineStore('permission', () => {
     { immediate: true },
   );
 
-  return { check, updateCache };
+  return {
+    appEnvAccessError,
+    check,
+    deployableEnvNames,
+    envList,
+    retryAppEnvAccess,
+    retryWorkspaceRoles,
+    updateCache,
+    workspaceRoleError,
+  };
 });

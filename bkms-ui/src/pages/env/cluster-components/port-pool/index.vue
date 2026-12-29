@@ -228,9 +228,11 @@
   import { envDetailLocation } from '~/composables/use-env-manager';
   import { FORBIDDEN_REASON, isForbiddenError, useForbiddenRedirect } from '~/composables/use-forbidden-redirect';
   import useInterval from '~/composables/use-interval';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
+  import { usePermissionStore } from '~/stores/permission';
 
   import ProtPoolSideslider from './prot-pool-sideslider.vue';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   interface ConfirmData {
     name: string;
@@ -257,8 +259,11 @@
   const envDetail = ref<EnvDetailOutput>({} as EnvDetailOutput);
   const isForbidden = ref(false);
   const { redirectTo403 } = useForbiddenRedirect();
-  const { getEnvPermission } = useSpaceRolePermission();
-  const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetail.value));
+  const permissionStore = usePermissionStore();
+  const editPermission = computed(() => {
+    const env = envDetail.value;
+    return env.id && env.name ? permissionStore.check(PERMISSION_KEY.ENV_EDIT, env as PermissionEnvTarget) : undefined;
+  });
   const portPoolList = ref<PortPoolConfigOutputObj[]>([]);
   const pagination = ref({
     current: 1,

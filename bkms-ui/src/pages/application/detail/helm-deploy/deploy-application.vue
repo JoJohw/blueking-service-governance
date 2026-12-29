@@ -189,13 +189,15 @@
   import { envDetailLocation } from '~/composables/use-env-manager';
   import { useErrorHandler } from '~/composables/use-error-handler';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import EnvUndefinedTips from './env-undefined-tips.vue';
   import { useHelmDeploy } from './use-helm-deploy';
 
   import type { DefDetailObj } from '~/@types/v1/app-config-file-defs';
+  import type { PermissionEnvTarget } from '~/stores/permission';
+
   type HelmDeployType = 'Recreate' | 'RollingUpdate';
   interface IProps {
     deployType: HelmDeployType;
@@ -213,10 +215,12 @@
   const route = useRoute();
   const router = useRouter();
   const { chartList, deployHistoryList } = useHelmDeploy();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const permission = computed(() => {
     const env = props.envItem;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
 
   interface ApiErrorResponse {

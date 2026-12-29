@@ -29,7 +29,7 @@ import { useResourceSpecDisplay } from '~/composables/use-resource-spec-display'
 import { type ISearchValue, type ISelectKey, useTableSearchSelect } from '~/composables/use-search';
 import useSearchFilter from '~/composables/use-search-filter';
 import { useAppDetail } from '~/stores/app-detail';
-import { useAppEnvPermissionStore } from '~/stores/app-env-permission';
+import { usePermissionStore } from '~/stores/permission';
 
 import type { VxeTableDefines } from '@blueking/vxe-table';
 import type { AppDeployOverviewEnvObj, DeployOverviewInstancesObj, GetAppDeployOverviewRequest } from '~/@types/v1/app';
@@ -191,7 +191,7 @@ export function useDeployOverview() {
   const { t } = useI18n();
   const { getResourceText, getResourceTips } = useResourceSpecDisplay();
   const appDetailStore = useAppDetail();
-  const appEnvPermissionStore = useAppEnvPermissionStore();
+  const permissionStore = usePermissionStore();
   const { getDeployStatusInfo, getDeployStatusMaps } = useDeployStatusMap();
 
   const rows = ref<DeployOverviewRow[]>([]);
@@ -291,12 +291,12 @@ export function useDeployOverview() {
 
   /**
    * 新增部署目标来自应用可用环境与可部署环境的交集：仅允许选择有部署权限的环境，
-   * 数据集由 app-env-permission store 统一维护。
+   * 数据集由 permission store 统一维护。
    */
   const deployTargets = computed<DeployOverviewDeployTarget[]>(() => {
     const expectedByEnv = new Map(rows.value.map(row => [row.name, row.desiredCount ?? undefined]));
-    return appEnvPermissionStore.envList
-      .filter(env => !!env.name && env.status !== 'NotReady' && appEnvPermissionStore.deployableEnvNames.has(env.name))
+    return permissionStore.envList
+      .filter(env => !!env.name && env.status !== 'NotReady' && permissionStore.deployableEnvNames.has(env.name))
       .map(env => ({ env, effectiveReplicas: expectedByEnv.get(env.name || '') }));
   });
 

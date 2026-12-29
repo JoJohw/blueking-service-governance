@@ -123,13 +123,6 @@
           v-if="isDeployStatusVisible && !isMultiEnvMode"
           #right
         >
-          <Button
-            v-if="permissionLoadError"
-            class="mr-[8px] bkms-bg-card"
-            @click="retryAppEnvPermission"
-          >
-            {{ $t('重试') }}
-          </Button>
           <PermissionButton
             :bk-tooltips="{ content: fullUpdateDisabledReason, disabled: !fullUpdateDisabledReason }"
             :disabled="!!fullUpdateDisabledReason"
@@ -474,12 +467,11 @@
   import { buildEnvSelectionScopeKey } from '~/composables/use-go-deploy-env';
   import useInterval from '~/composables/use-interval';
   import useIsFederationEnv from '~/composables/use-is-federation-env';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useUrlQuerySync } from '~/composables/use-url-query-sync';
   import ViewBuildLog from '~/pages/application/detail/components/view-build-log/index.vue';
   import { useAppDetail } from '~/stores/app-detail';
-  import { useAppEnvPermissionStore } from '~/stores/app-env-permission';
   import { useDeployEnvStore } from '~/stores/deploy-env';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
   import { useTrpcDeployStore } from '~/stores/trpc-deploy';
 
@@ -519,6 +511,7 @@
     BuildInfo,
     BuildStatus,
   } from '~/pages/application/detail/components/view-build-log/type';
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   interface DeletedFeatureEnvPayload {
     envName: string;
@@ -528,12 +521,11 @@
   const route = useRoute();
   const router = useRouter();
   const appDetailStore = useAppDetail();
-  const appEnvPermissionStore = useAppEnvPermissionStore();
+  const permissionStore = usePermissionStore();
   const { getEnvDeployDisabledReason, isEnvVisible } = useAppVisibleEnvs();
   const currentEnvDeployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
   const isFederationEnv = useIsFederationEnv(() => trpcDeployStore.curEnvItem);
   const { getAppDeployStatusInfo } = useDeployStatusMap();
-  const { getEnvPermission, retryAppEnvPermission } = useSpaceRolePermission();
   const { t, locale } = useI18n();
   const isEnglish = computed(() => locale.value.startsWith('en'));
   // 状态徽标按中文四字留宽，英文整词会和右侧状态图标挤在一起。
@@ -777,12 +769,16 @@
 
   const curEnvPermission = computed(() => {
     const env = trpcDeployStore.curEnvItem;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
   const ignoreEnvPermission = computed(() => !curEnv.value || !trpcDeployStore.curEnvItem?.name);
-  const permissionLoadError = computed(
-    () => appEnvPermissionStore.envListError || appEnvPermissionStore.deployableEnvsError,
-  );
+  const permissionLoadError = computed(() => permissionStore.appEnvAccessError);
+
+  function retryAppEnvPermission() {
+    permissionStore.retryAppEnvAccess();
+  }
 
   const isEnvSelectInline = ref(false);
 
@@ -1419,7 +1415,7 @@
     envSelectRefreshKey.value += 1;
     deployOverviewRef.value?.load();
     fetchFeatureEnvList();
-    void appEnvPermissionStore.refreshEnvList();
+    permissionStore.retryAppEnvAccess();
   }
 
   // 移除部署

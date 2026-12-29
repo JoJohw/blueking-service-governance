@@ -430,11 +430,11 @@
   import { useDeployStatusMap } from '~/composables/use-deploy-status';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
   import { IInputKey, ISelectKey, useTableSearchInput, useTableSearchSelect } from '~/composables/use-search';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import useTableEmpty from '~/composables/use-table-empty';
   import useTime from '~/composables/use-time';
   import Setting from '~/pages/env/setting.vue';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
 
   import { type DeployableAppType, useDeployAPIs } from './use-deploy';
@@ -507,11 +507,11 @@
   const spaceStore = useSpaceStore();
   const { getDeployStatusInfo } = useDeployStatusMap();
   const { formatDateString } = useTime();
-  const { getAppPermission, getDeployPermission, getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   /** 特性环境变量的编辑权限取当前应用的「编辑应用」 */
-  const editAppPermission = computed(() => getAppPermission(PERMISSION_KEY.APP_EDIT));
+  const editAppPermission = computed(() => permissionStore.check(PERMISSION_KEY.APP_EDIT));
   /** 新建特性环境沿用来源环境的部署权限，入口按应用下可部署环境判断 */
-  const createPermission = computed(() => getDeployPermission());
+  const createPermission = computed(() => permissionStore.check(PERMISSION_KEY.ENV_DEPLOY));
 
   // URL query 参数名：携带该参数时进入对应环境的环境变量配置视图。
   const ENV_VARS_QUERY = 'envVars';
@@ -597,13 +597,13 @@
           env =>
             [
               env.id!,
-              getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, {
+              permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, {
                 id: env.id!,
                 name: env.name!,
                 displayName: env.displayName,
                 type: env.type,
                 kind: 'feature',
-                sourceEnv: env.sourceEnv,
+                sourceEnvID: env.sourceEnv?.id,
               }),
             ] as const,
         ),

@@ -99,11 +99,13 @@
   import { useI18n } from 'vue-i18n';
   import { PERMISSION_KEY } from '~/common/permissions';
   import { copyText } from '~/common/util';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
   import { useTrpcDeployStore } from '~/stores/trpc-deploy';
 
   import { type DeployableAppType, useDeployAPIs } from './use-deploy';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   const { t } = useI18n();
 
@@ -112,10 +114,12 @@
 
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const permission = computed(() => {
     const env = trpcDeployStore.curEnvItem;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
   const confirmLoading = ref(false);
   const currentEnvName = computed(() => trpcDeployStore.curEnvItem?.name ?? '');

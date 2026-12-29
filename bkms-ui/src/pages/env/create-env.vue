@@ -242,11 +242,12 @@
     WorkspaceService,
   } from '~/api/modules/v1';
   import { BKMS_REGEX } from '~/common/const';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import useClusterSelector from '~/components/cluster-selector/use-cluster-selector';
   import { envTypeMap } from '~/composables/use-env-manager';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useFrontendFeaturesStore } from '~/stores/frontend-features';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
 
   import EnvCategoryDescription from './components/env-category-description.vue';
@@ -339,11 +340,11 @@
   const isLoading = ref(false);
   const formRef = ref();
   const envTypeList = Object.entries(envTypeMap).map(([id, config]) => ({ id, name: config.name }));
-  const { getCreateEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   /** 每个环境类型一次算出权限结果，直接派生禁用态与 tooltip */
   const envTypeOptions = computed(() =>
     envTypeList.map(item => {
-      const permission = getCreateEnvPermission(item.id);
+      const permission = permissionStore.check(PERMISSION_KEY.ENV_CREATE, { envType: item.id });
       return {
         ...item,
         disabled: !permission.allowed,

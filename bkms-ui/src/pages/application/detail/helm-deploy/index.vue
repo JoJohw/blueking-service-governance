@@ -82,12 +82,7 @@
             />
             <template #content>
               <PermissionButton
-                :class="[
-                  'w-full !h-auto justify-start px-[12px] py-[6px]',
-                  !curEnvPermission.allowed || curEnvPermission.loading
-                    ? 'cursor-not-allowed bkms-text-disabled'
-                    : 'cursor-pointer hover:bg-bkms-neutral-6 hover:bkms-text-brand',
-                ]"
+                class="w-full !h-auto justify-start px-[12px] py-[6px]"
                 :ignore-permission="ignoreEnvPermission"
                 :permission="curEnvPermission"
                 text
@@ -193,9 +188,9 @@
   import { ENV_LIST, PERMISSION_KEY } from '~/common/permissions';
   import { isHelmLikeAppType } from '~/composables/app-type';
   import { useAppVisibleEnvs } from '~/composables/use-app-visible-envs';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useUrlQuerySync } from '~/composables/use-url-query-sync';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import ResourceTopology from '../../components/topo/index.vue';
   import DeployApplication from './deploy-application.vue';
@@ -203,11 +198,13 @@
   import removeInfoxBox from './remove-infoxBox.vue';
   import { useHelmDeploy } from './use-helm-deploy';
 
+  import type { PermissionEnvTarget } from '~/stores/permission';
+
   const { t } = useI18n();
   const route = useRoute();
   const router = useRouter();
   const appDetailStore = useAppDetail();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   // 部署应用
   const {
     laneList,
@@ -269,9 +266,11 @@
   const moreOperationsRef = ref<InstanceType<typeof Popover>>();
   const curEnvPermission = computed(() => {
     const env = curEnvItem.value;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
-  const ignoreEnvPermission = computed(() => !curEnv.value || !curEnvItem.value?.name);
+  const ignoreEnvPermission = computed(() => !curEnvItem.value?.id || !curEnvItem.value?.name);
 
   const isUpdateButtonDisabled = computed(() => {
     if (currentEnvDeployDisabledReason.value || !curEnv.value) return true;

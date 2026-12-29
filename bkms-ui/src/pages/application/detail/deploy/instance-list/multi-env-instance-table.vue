@@ -101,9 +101,9 @@
   import Skeleton from '~/components/skeleton/skeleton.vue';
   import TableException from '~/components/table-exception.vue';
   import { isFederationEnv } from '~/composables/use-is-federation-env';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
   import { useDeployEnvStore } from '~/stores/deploy-env';
+  import { usePermissionStore } from '~/stores/permission';
 
   import InstanceActionsHost from './components/instance-actions-host.vue';
   import InstanceBatchToolbar from './components/instance-batch-toolbar.vue';
@@ -120,6 +120,7 @@
   } from './types';
   import type { EnvOutputObj } from '~/@types/env';
   import type { PermissionResult } from '~/common/permissions';
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   const props = defineProps<{
     /** 允许发起数据请求的环境名称列表 */
@@ -131,7 +132,7 @@
 
   const appDetailStore = useAppDetail();
   const envStore = useDeployEnvStore();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const actionsHostRef = ref<InstanceType<typeof InstanceActionsHost> | null>(null);
 
   /** 可请求环境名称的 Set，用于快速判断 */
@@ -260,8 +261,8 @@
 
   function getEnvDeployPermission(envName: string): PermissionResult | undefined {
     const envItem = envStore.envList?.find(env => env.name === envName);
-    if (!envItem) return undefined;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, envItem);
+    if (!envItem?.id || !envItem.name) return undefined;
+    return permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, envItem as PermissionEnvTarget);
   }
 
   function getSelectedEnvItem() {

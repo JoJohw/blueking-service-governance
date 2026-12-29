@@ -278,8 +278,8 @@
   import { getScopeDisplay } from '~/composables/use-scope-display';
   import useSearchFilter from '~/composables/use-search-filter';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import useTableEmpty from '~/composables/use-table-empty';
+  import { usePermissionStore } from '~/stores/permission';
 
   import DeleteEnvVarDialog from './delete-env-var-dialog.vue';
   import EnvVarFormDialog from './env-var-form-dialog.vue';
@@ -312,8 +312,8 @@
     get: () => props.visible,
     set: (val: boolean) => emit('update:visible', val),
   });
-  const { getSpacePermission } = useSpaceRolePermission();
-  const spaceEditPermission = computed(() => getSpacePermission(PERMISSION_KEY.SPACE_EDIT));
+  const permissionStore = usePermissionStore();
+  const spaceEditPermission = computed(() => permissionStore.check(PERMISSION_KEY.SPACE_EDIT));
 
   const publicEnvVarTableRef = ref();
   const list = ref<ScopedEnvVarOutputObj[]>([]);

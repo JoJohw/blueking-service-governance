@@ -84,7 +84,7 @@
     <template #footer>
       <PermissionButton
         class="mr-[10px]"
-        :ignore-permission="!targetEnv?.name"
+        :ignore-permission="!targetEnv?.id || !targetEnv?.name"
         :loading="confirmLoading"
         :permission="permission"
         theme="primary"
@@ -111,14 +111,15 @@
   import { ENV_LIST, PERMISSION_KEY } from '~/common/permissions';
   import EnvSelectPanel from '~/components/env-select-panel/env-select-panel.vue';
   import { isFederationEnv } from '~/composables/use-is-federation-env';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
   import { useTrpcDeployStore } from '~/stores/trpc-deploy';
 
   import QuicklyDeployForm from './quickly-deploy-form.vue';
 
   import type { AppDeployedEnvOutputObj } from '~/@types/v1/app';
   import type { EnvOutput } from '~/@types/v1/env';
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   type OverviewDeployTarget = {
     effectiveReplicas?: number;
@@ -142,7 +143,7 @@
   const { t } = useI18n();
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
 
   const deployFormRef = ref<InstanceType<typeof QuicklyDeployForm>>();
   const targetEnvFormRef = ref();
@@ -167,7 +168,9 @@
   );
   const permission = computed(() => {
     const env = targetEnv.value;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
 
   /** 规范化目标环境的初始副本数，无有效正整数时统一使用 1。 */

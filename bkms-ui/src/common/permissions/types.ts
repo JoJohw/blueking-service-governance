@@ -23,6 +23,15 @@ export type PermissionEnvTarget = EnvOutput & Required<Pick<EnvOutput, 'id' | 'n
 
 export type PermissionTarget<K extends PermissionKey> = PermissionTargetMap[K];
 
+/**
+ * 将权限 key 映射到对应的判定 target。
+ *
+ * - 空间级和应用创建权限不需要 target。
+ * - 应用级权限默认使用当前应用，也支持传入指定 appID。
+ * - 创建环境权限可选传入环境类型。
+ * - 部署权限可判断当前应用整体，或传入具体环境。
+ * - 其他环境权限必须传入环境对象。
+ */
 export type PermissionTargetMap = {
   [K in PermissionKey]: K extends
     | typeof PERMISSION_KEY.APP_CREATE
@@ -31,8 +40,10 @@ export type PermissionTargetMap = {
     | typeof PERMISSION_KEY.SPACE_VIEW
     ? undefined
     : K extends typeof PERMISSION_KEY.APP_DELETE | typeof PERMISSION_KEY.APP_EDIT | typeof PERMISSION_KEY.APP_VIEW
-      ? { appID: string }
+      ? undefined | { appID: string }
       : K extends typeof PERMISSION_KEY.ENV_CREATE
         ? undefined | { envType?: string }
-        : PermissionEnvTarget;
+        : K extends typeof PERMISSION_KEY.ENV_DEPLOY
+          ? PermissionEnvTarget | undefined
+          : PermissionEnvTarget;
 };

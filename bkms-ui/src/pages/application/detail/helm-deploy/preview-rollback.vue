@@ -101,8 +101,10 @@
   import { DeployService } from '~/api/modules/v1';
   import { PERMISSION_KEY } from '~/common/permissions';
   import MsEditor from '~/components/monaco-editor/ms-editor.vue';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   const isShow = defineModel('isShow', { type: Boolean });
 
@@ -132,10 +134,12 @@
 
   // Store
   const appDetailStore = useAppDetail();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const permission = computed(() => {
     const env = props.envItem;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
 
   const loading = ref(false);

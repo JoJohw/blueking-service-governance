@@ -79,7 +79,7 @@ export function createAppEnvAccessSource() {
 
   /** 同一 app 的缓存或在途请求直接复用。 */
   async function loadEnvList(targetAppID: string) {
-    if (envLoadStatus.isLoaded.value) return;
+    if (envLoadStatus.isLoaded.value && !envLoadStatus.isError.value) return;
     await envRequestDedup.run(targetAppID, seq => requestEnvList(targetAppID, seq));
   }
 
@@ -99,7 +99,7 @@ export function createAppEnvAccessSource() {
 
   /** 可部署范围同样复用已完成数据和在途请求。 */
   async function loadDeployableEnvs(targetAppID: string) {
-    if (deployLoadStatus.isLoaded.value) return;
+    if (deployLoadStatus.isLoaded.value && !deployLoadStatus.isError.value) return;
     await deployRequestDedup.run(targetAppID, seq => {
       deployLoadStatus.start();
       return requestDeployableEnvs(targetAppID, seq);

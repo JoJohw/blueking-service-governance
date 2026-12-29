@@ -181,8 +181,10 @@
   import { PERMISSION_KEY } from '~/common/permissions';
   import { useCopy } from '~/composables/use-copy';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   // 特殊值：表示"新建 APM"
   const CREATE_NEW_APM_ID = -1;
@@ -201,8 +203,11 @@
   const { t } = useI18n();
   const { copyText } = useCopy();
   const spaceStore = useSpaceStore();
-  const { getEnvPermission } = useSpaceRolePermission();
-  const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, props.data));
+  const permissionStore = usePermissionStore();
+  const editPermission = computed(() => {
+    const env = props.data;
+    return env.id && env.name ? permissionStore.check(PERMISSION_KEY.ENV_EDIT, env as PermissionEnvTarget) : undefined;
+  });
 
   const apmList = ref<ApmOutput[]>([]);
   const apmListLoading = ref(false);

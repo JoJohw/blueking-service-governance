@@ -74,11 +74,12 @@
   import { Button } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute, useRouter } from 'vue-router';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import { DEFAULT_ENV_DETAIL_MENU, isEnvDetailMenu } from '~/composables/use-env-manager';
   import { FORBIDDEN_REASON, useForbiddenRedirect } from '~/composables/use-forbidden-redirect';
   import { getEnvMenuList } from '~/composables/use-router-menu';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { ENV_DETAIL_ERROR, useEnvDetailStore } from '~/stores/env-detail';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
 
   import EnvDetailSelector from './components/env-detail-selector.vue';
@@ -89,6 +90,7 @@
   const { t } = useI18n();
   const spaceStore = useSpaceStore();
   const envDetailStore = useEnvDetailStore();
+  const permissionStore = usePermissionStore();
 
   const menuList = computed(() => getEnvMenuList());
   const activeKey = computed({
@@ -98,8 +100,7 @@
     },
   });
   const isShowCreateEnv = ref(false);
-  const { getCreateEnvPermission } = useSpaceRolePermission();
-  const createEnvPermission = computed(() => getCreateEnvPermission());
+  const createEnvPermission = computed(() => permissionStore.check(PERMISSION_KEY.ENV_CREATE));
 
   const currentEnv = computed(() => envDetailStore.currentEnv);
   const ERROR_STATE_MAP = {

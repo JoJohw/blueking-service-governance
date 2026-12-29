@@ -520,9 +520,9 @@
   import useClusterSelector from '~/components/cluster-selector/use-cluster-selector';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { envTypeAvatarColorMap, envTypeTagClassMap } from '~/composables/use-env-manager';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useEnvDetailStore } from '~/stores/env-detail';
   import { useFrontendFeaturesStore } from '~/stores/frontend-features';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
 
   import ClusterComponents from './cluster-components/cluster-components.vue';
@@ -531,6 +531,9 @@
   import EnvPolarisBinding from './components/env-polaris-binding.vue';
   import DeployedAppsWarning from './components/project-selector/deployed-apps-warning.vue';
   import ProjectSelector from './components/project-selector/project-selector.vue';
+
+  import type { PermissionResult } from '~/common/permissions';
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   const props = defineProps<{
     env?: string;
@@ -557,9 +560,19 @@
   const formattedCreatedAt = computed(() => (envData.value.createdAt ? new Date(envData.value.createdAt) : ''));
   const formData = ref<EnvDetailOutput>({} as EnvDetailOutput);
   const hasClusterConfig = computed(() => !!envData.value?.cluster?.clusterID);
-  const { getEnvPermission } = useSpaceRolePermission();
-  const editPermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_EDIT, envData.value));
-  const deletePermission = computed(() => getEnvPermission(PERMISSION_KEY.ENV_DELETE, envData.value));
+  const permissionStore = usePermissionStore();
+  const editPermission = computed<PermissionResult>(() => {
+    const env = envData.value;
+    return env.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_EDIT, env as PermissionEnvTarget)
+      : { allowed: false, loading: false, message: '' };
+  });
+  const deletePermission = computed(() => {
+    const env = envData.value;
+    return env.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DELETE, env as PermissionEnvTarget)
+      : undefined;
+  });
 
   // 基础信息-相关逻辑
   const basicInfoFormRef = ref<InstanceType<typeof Form> | null>(null);

@@ -50,11 +50,11 @@
     </FlexRow>
     <div
       ref="iframeContainerRef"
-      v-bkloading="{ loading: apmPermission.loading || !envReady }"
+      v-bkloading="{ loading: apmPermission?.loading || !envReady }"
       class="min-h-0 flex-1 bkms-bg-card"
     >
       <BkmsException
-        v-if="rolesError"
+        v-if="permissionStore.workspaceRoleError"
         class="large-exception"
         scene="part"
         type="500"
@@ -67,13 +67,13 @@
         </template>
         <Button
           theme="primary"
-          @click="retryRoles"
+          @click="permissionStore.retryWorkspaceRoles"
         >
           {{ $t('重试') }}
         </Button>
       </BkmsException>
       <BkmsException
-        v-else-if="!apmPermission.loading && envReady && !apmPermission.allowed"
+        v-else-if="!apmPermission?.loading && envReady && !apmPermission?.allowed"
         class="large-exception"
         scene="part"
         type="403"
@@ -85,7 +85,7 @@
           </div>
         </template>
       </BkmsException>
-      <template v-else-if="apmPermission.allowed">
+      <template v-else-if="apmPermission?.allowed">
         <MonitorIframe
           v-if="isIframeMounted && currentApm && !apmConfigMissing"
           ref="monitorIframeRef"
@@ -151,11 +151,13 @@
   import MonitorIframe from '~/components/monitor-iframe.vue';
   import { envDetailLocation } from '~/composables/use-env-manager';
   import { type MonitorIframeSetParamsPayload, useMonitorIframe } from '~/composables/use-monitor-iframe';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useUrlQuerySync } from '~/composables/use-url-query-sync';
   import { useAppDetail } from '~/stores/app-detail';
   import { useDeployEnvStore } from '~/stores/deploy-env';
+  import { usePermissionStore } from '~/stores/permission';
   import { useTrpcDeployStore } from '~/stores/trpc-deploy';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   type APMErrorResponse = {
     error?: {
@@ -203,14 +205,17 @@
   const iframeTarget = ref<{ filters: MonitorIframeSetParamsPayload; pending?: { appChanged: boolean } }>();
 
   const apmConfigMissing = ref(false);
-  const { getEnvPermission, retryRoles, rolesError } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const envReady = computed(() => {
     const env = trpcDeployStore.curEnvItem;
     return Boolean(env?.id && env.name);
   });
-  const apmPermission = computed(() =>
-    getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, trpcDeployStore.curEnvItem),
-  );
+  const apmPermission = computed(() => {
+    const env = trpcDeployStore.curEnvItem;
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.APP_OBSERVATION_VIEW, env as PermissionEnvTarget)
+      : undefined;
+  });
   const isInitializingEnvFromUrl = ref(false);
 
   const currentApm = ref<GetEnvApmOutput | null>(null);

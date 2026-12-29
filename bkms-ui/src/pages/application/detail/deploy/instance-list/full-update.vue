@@ -264,11 +264,11 @@
   import useIsFederationEnv from '~/composables/use-is-federation-env';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
   import { useRecommendTag } from '~/composables/use-recommend-tag';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import ImageSelect from '~/pages/application/components/image-select.vue';
   import AutoScaleTag from '~/pages/application/detail/components/auto-scale-tag.vue';
   import BuildLogPanel from '~/pages/application/detail/components/view-build-log/build-log-panel.vue';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
   import { useTrpcDeployStore } from '~/stores/trpc-deploy';
 
   import ImageSourceField from '../image-source-field.vue';
@@ -280,6 +280,7 @@
   import type { AppModelDeployRecordOutputObj } from '~/@types/v1/deploy';
   import type { UpdateAppInstancesRequest } from '~/@types/v1/instance';
   import type { BuildInfo, BuildStatus } from '~/pages/application/detail/components/view-build-log/type';
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   type ImageSourceType = 'code' | 'image';
 
@@ -302,12 +303,14 @@
   const trpcDeployStore = useTrpcDeployStore();
   const appDetailStore = useAppDetail();
   const { checkDeployEnv, getEnvDeployDisabledReason } = useAppVisibleEnvs();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const deployDisabledReason = computed(() => getEnvDeployDisabledReason(trpcDeployStore.curEnvItem));
   const isFederationEnv = useIsFederationEnv(() => trpcDeployStore.curEnvItem);
   const permission = computed(() => {
     const env = trpcDeployStore.curEnvItem;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
   /** 「仅镜像（原地重启）」不可用的原因：联邦集群不支持该操作，灰度进行中原位重启会打断本次灰度。 */
   const inplaceRestartDisabledReason = computed(() => {

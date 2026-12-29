@@ -342,12 +342,12 @@
   import Layout from '~/components/skeleton/skeleton-layout';
   import { useAgonesFromAppDetail } from '~/composables/use-agones';
   import { resolveGitRepositoryProvider, useSavedGitRepository } from '~/composables/use-git-repository-credentials';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { getTagConfigDisplayText } from '~/composables/use-tag-config';
   import DeleteAppDialog from '~/pages/application/components/delete-app-dialog.vue';
   import TypeIcon from '~/pages/application/components/type-icon.vue';
   import { getImageRegistryDisplay } from '~/pages/application/image-build-config';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSourceProvidersStore } from '~/stores/source-providers';
 
   import HelmBuildConfigSideslider from './helm-build-config.vue';
@@ -355,8 +355,8 @@
 
   const { t } = useI18n();
   const appDetailStore = useAppDetail();
-  const { getAppPermission } = useSpaceRolePermission();
-  const deletePermission = computed(() => getAppPermission(PERMISSION_KEY.APP_DELETE, '删除该应用'));
+  const permissionStore = usePermissionStore();
+  const deletePermission = computed(() => permissionStore.check(PERMISSION_KEY.APP_DELETE));
   function handleOpenDeleteDialog() {
     showDeleteDialog.value = true;
   }

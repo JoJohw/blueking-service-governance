@@ -292,6 +292,7 @@
   import { EnvService } from '~/api/modules/v1';
   import { WorkspaceService } from '~/api/modules/v1/workspace';
   import { ENV_LIST } from '~/common/permissions';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import CustomFilter from '~/components/custom-filter.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import { useElementHeight } from '~/composables/use-element-height';
@@ -299,10 +300,10 @@
   import usePolarisAccessPoints, { getEnvAccessPointID } from '~/composables/use-polaris-access-points';
   import { useTableSearchSelect } from '~/composables/use-search';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import useTableEmpty from '~/composables/use-table-empty';
   import { useEnvDetailStore } from '~/stores/env-detail';
   import { useEnvListStateStore } from '~/stores/env-list-state';
+  import { usePermissionStore } from '~/stores/permission';
   import { useSpaceStore } from '~/stores/space';
 
   import EnvCategoryDescription from './components/env-category-description.vue';
@@ -590,8 +591,8 @@
 
   // 是否展示新建环境
   const isShowCreateEnv = ref(false);
-  const { getCreateEnvPermission } = useSpaceRolePermission();
-  const createEnvPermission = computed(() => getCreateEnvPermission());
+  const permissionStore = usePermissionStore();
+  const createEnvPermission = computed(() => permissionStore.check(PERMISSION_KEY.ENV_CREATE));
 
   function clampPage() {
     pagination.value.current = Math.max(

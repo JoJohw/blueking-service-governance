@@ -178,12 +178,14 @@
   import Layout from '~/components/skeleton/skeleton-layout';
   import useInterval from '~/composables/use-interval';
   import usePageConf from '~/composables/use-page';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import useTableEmpty from '~/composables/use-table-empty';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import PreviewRollback from './preview-rollback.vue';
   import { useHelmDeploy } from './use-helm-deploy';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   interface IProps {
     envDisplayName?: string;
@@ -203,10 +205,12 @@
   }>();
 
   const appDetailStore = useAppDetail();
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const permission = computed(() => {
     const env = props.envItem;
-    return getEnvPermission(PERMISSION_KEY.ENV_DEPLOY, env);
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.ENV_DEPLOY, env as PermissionEnvTarget)
+      : undefined;
   });
 
   const searchValue = ref('');

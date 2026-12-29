@@ -18,7 +18,7 @@
 
 <template>
   <div
-    v-bkloading="{ loading: envDetailStore.loading || apmPermission.loading }"
+    v-bkloading="{ loading: envDetailStore.loading || apmPermission?.loading }"
     class="h-full min-h-0"
   >
     <div
@@ -33,7 +33,7 @@
         />
       </div>
       <div
-        v-if="rolesError"
+        v-if="permissionStore.workspaceRoleError"
         class="min-h-0 flex-1 bkms-bg-card"
       >
         <BkmsException
@@ -49,14 +49,14 @@
           </template>
           <Button
             theme="primary"
-            @click="retryRoles"
+            @click="permissionStore.retryWorkspaceRoles"
           >
             {{ $t('重试') }}
           </Button>
         </BkmsException>
       </div>
       <div
-        v-else-if="!apmPermission.loading && envReady && !apmPermission.allowed"
+        v-else-if="!apmPermission?.loading && envReady && !apmPermission?.allowed"
         class="min-h-0 flex-1 bkms-bg-card"
       >
         <BkmsException
@@ -73,7 +73,7 @@
         </BkmsException>
       </div>
       <MonitorIframe
-        v-else-if="apmPermission.allowed && currentApm && iframeUrl"
+        v-else-if="apmPermission?.allowed && currentApm && iframeUrl"
         class="flex-1 min-h-0 bkms-bg-card shadow-[0_2px_4px_0_var(--bkms-shadow-card)] rounded-bkms-card overflow-hidden"
         :url="iframeUrl"
         @route-change="handleRouteChange"
@@ -92,11 +92,13 @@
   import { PERMISSION_KEY } from '~/common/permissions';
   import MonitorIframe from '~/components/monitor-iframe.vue';
   import { useMonitorIframe } from '~/composables/use-monitor-iframe';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useUrlQuerySync } from '~/composables/use-url-query-sync';
   import { useEnvDetailStore } from '~/stores/env-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import ApmInstance from './apm-instance.vue';
+
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   const envDetailStore = useEnvDetailStore();
   const currentEnv = computed(() => envDetailStore.currentEnv);
@@ -111,12 +113,17 @@
     ++buildUrlSeq;
   });
   const { buildIframeUrl } = useMonitorIframe('application', { apm_submenu: 0, needMenu: false });
-  const { getEnvPermission, retryRoles, rolesError } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   const envReady = computed(() => {
     const env = currentEnv.value;
     return Boolean(env?.id && env.name);
   });
-  const apmPermission = computed(() => getEnvPermission(PERMISSION_KEY.APP_OBSERVATION_VIEW, currentEnv.value));
+  const apmPermission = computed(() => {
+    const env = currentEnv.value;
+    return env?.id && env.name
+      ? permissionStore.check(PERMISSION_KEY.APP_OBSERVATION_VIEW, env as PermissionEnvTarget)
+      : undefined;
+  });
 
   const { fields } = useUrlQuerySync({
     apmQuery: {

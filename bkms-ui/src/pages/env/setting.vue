@@ -154,14 +154,15 @@
   import { envTypeMap } from '~/composables/use-env-manager';
   import { useFileExport } from '~/composables/use-file-export';
   import { type IInputKey, useTableSearchInput } from '~/composables/use-search';
-  import { useSpaceRolePermission } from '~/composables/use-space-role-permission';
   import { useEnvDetailStore } from '~/stores/env-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import EnvBgVarsSideslider from '../application/detail/base-info/trpc/env-bg-vars-sideslider.vue';
   import PublicEnvVarsSideslider from './public-env-vars/public-env-vars-sideslider.vue';
 
   import type { DownloadSingleEnvVarTemplateRequest, ExportEnvScopedEnvVarsRequest } from '~/@types/v1/envvars';
   import type { PermissionResult } from '~/common/permissions';
+  import type { PermissionEnvTarget } from '~/stores/permission';
 
   interface EnvVarTarget {
     displayName: string;
@@ -211,13 +212,14 @@
   const showImportSlider = ref(false);
   const { exportFile, isExporting } = useFileExport();
   const envTypeConfig = computed(() => envTypeMap[currentTarget.value.type]);
-  const { getEnvPermission } = useSpaceRolePermission();
+  const permissionStore = usePermissionStore();
   /** 特性环境由调用方传入「编辑应用」权限，标准环境使用当前环境的「编辑环境」 */
-  const envEditPermission = computed<PermissionResult>(() => {
+  const envEditPermission = computed<PermissionResult | undefined>(() => {
     if (props.target) {
       return props.editPermission ?? { allowed: false, loading: false, message: '' };
     }
-    return getEnvPermission(PERMISSION_KEY.ENV_EDIT, envDetailStore.currentEnv);
+    const env = envDetailStore.currentEnv;
+    return env?.id && env.name ? permissionStore.check(PERMISSION_KEY.ENV_EDIT, env as PermissionEnvTarget) : undefined;
   });
 
   /** 搜索配置 */
