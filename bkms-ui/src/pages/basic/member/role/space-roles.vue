@@ -315,8 +315,8 @@
   import ContentSkeleton from '~/components/skeleton/content-skeleton.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import UserDisplay from '~/components/user-display.vue';
-  import { useLatestRequest } from '~/composables/use-latest-request';
   import usePersistentStorage from '~/composables/use-persistent-storage';
+  import { useRequestDedup } from '~/composables/use-request-dedup';
   import useTableEmpty from '~/composables/use-table-empty';
   import { useSpaceStore } from '~/stores/space';
   import { useSpaceRolesStore } from '~/stores/space-roles';
@@ -379,7 +379,7 @@
   const memberRows = computed(() => memberUsernames.value.map(username => ({ username })));
   /** 角色成员详情加载状态 */
   const memberLoading = ref(false);
-  const memberRequestGuard = useLatestRequest();
+  const memberRequestGuard = useRequestDedup();
   /** 角色成员表无搜索过滤，仅需区分错误态与空态 */
   const { clearErrorType, curExceptionType, setTypeToError } = useTableEmpty({ filters: () => null });
 

@@ -144,7 +144,7 @@
   import TableException from '~/components/table-exception.vue';
   import { useDeployStatusMap } from '~/composables/use-deploy-status';
   import { useElementHeight } from '~/composables/use-element-height';
-  import { useLatestRequest } from '~/composables/use-latest-request';
+  import { useRequestDedup } from '~/composables/use-request-dedup';
   import useTableEmpty from '~/composables/use-table-empty';
   import { useAppDetail } from '~/stores/app-detail';
   import { useDeployEnvStore } from '~/stores/deploy-env';
@@ -263,7 +263,7 @@
   const envList = ref<EnvOutput[]>([]);
   /** 环境列表加载失败态：展示错误提示并支持重试，不回退到未过滤列表 */
   const envListError = ref(false);
-  const envListRequestGuard = useLatestRequest();
+  const envListRequestGuard = useRequestDedup();
 
   /** 镜像 Tag 筛选默认值：'__all__' 表示显示全部 */
   const IMAGE_TAG_ALL = '__all__';

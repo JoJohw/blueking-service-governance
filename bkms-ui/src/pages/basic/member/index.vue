@@ -386,7 +386,7 @@
   import ContentSkeleton from '~/components/skeleton/content-skeleton.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
   import UserDisplay from '~/components/user-display.vue';
-  import { useLatestRequest } from '~/composables/use-latest-request';
+  import { useRequestDedup } from '~/composables/use-request-dedup';
   import { useSearchPlaceholder } from '~/composables/use-search-placeholder';
   import { useSpaceStore } from '~/stores/space';
   import { useSpaceRolesStore } from '~/stores/space-roles';
@@ -416,7 +416,7 @@
   const router = useRouter();
   const { t } = useI18n();
   const { createPlaceholder } = useSearchPlaceholder();
-  const memberRequestGuard = useLatestRequest();
+  const memberRequestGuard = useRequestDedup();
 
   /** 角色列表搜索关键词 */
   const keyword = ref('');
