@@ -33,6 +33,6 @@ export type PermissionTargetMap = {
     : K extends typeof PERMISSION_KEY.APP_DELETE | typeof PERMISSION_KEY.APP_EDIT | typeof PERMISSION_KEY.APP_VIEW
       ? { appID: string }
       : K extends typeof PERMISSION_KEY.ENV_CREATE
-        ? { envType?: string }
+        ? undefined | { envType?: string }
         : PermissionEnvTarget;
 };

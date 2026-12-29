@@ -19,78 +19,76 @@
 import { ref } from 'vue';
 
 import { WorkspaceService } from '~/api/modules/v1/workspace';
-import { useLatestRequest } from '~/composables/use-latest-request';
+import { useLoadStatus } from '~/composables/use-load-status';
+import { useRequestDedup } from '~/composables/use-request-dedup';
 import { useSpaceStore } from '~/stores/space';
 
 import type { ListWorkspaceRolesOutput, ListWorkspaceRolesRequest, RoleOutputObj } from '~/@types/v1/workspace';
 
-/** 空间角色权限数据源：负责角色接口、缓存、刷新和过期请求保护。 */
+/** 空间角色权限数据源：负责角色接口、加载状态和请求保护。 */
 export function createWorkspaceRoleSource() {
   const spaceStore = useSpaceStore();
   function normalizeSpaceRoles(value: RoleOutputObj[]): RoleOutputObj[] {
     const custom = value.filter(role => !role.builtin).reverse();
     return [...custom, ...value.filter(role => role.builtin)];
   }
-  const hasLoaded = ref(false);
-  const loading = ref(false);
-  const error = ref(false);
-  const permissions = ref<string[]>([]);
+  const loadStatus = useLoadStatus();
   const roles = ref<RoleOutputObj[]>([]);
   const workspaceID = ref('');
-  const requestGuard = useLatestRequest();
+  const requestDedup = useRequestDedup<string>();
 
-  async function fetchWorkspaceRoles(targetWorkspaceID: string, force = false) {
+  function resetWorkspaceContext(targetWorkspaceID: string) {
+    if (workspaceID.value === targetWorkspaceID) return;
+
+    // 让旧请求失效
+    requestDedup.invalidate();
+
+    // 清理旧空间数据
+    workspaceID.value = targetWorkspaceID;
+    roles.value = [];
+
+    // 重置加载状态
+    loadStatus.reset();
+  }
+
+  async function fetchWorkspaceRoles(targetWorkspaceID: string, seq: number) {
     if (!targetWorkspaceID) return;
-    if (!force && workspaceID.value === targetWorkspaceID && hasLoaded.value) return;
 
-    const seq = requestGuard.next();
-    if (workspaceID.value !== targetWorkspaceID) {
-      hasLoaded.value = false;
-      roles.value = [];
-      permissions.value = [];
-    }
-    error.value = false;
-    loading.value = true;
+    loadStatus.start();
     try {
       const res = await WorkspaceService.listWorkspaceRoles<ListWorkspaceRolesRequest, ListWorkspaceRolesOutput>(
         { workspaceID: targetWorkspaceID },
         { needRes: true },
       );
-      if (!requestGuard.isCurrent(seq)) return;
-      permissions.value = res.permissions ?? [];
+      if (!requestDedup.isCurrent(seq)) return;
       roles.value = normalizeSpaceRoles(res.data ?? []);
-      hasLoaded.value = true;
-      workspaceID.value = targetWorkspaceID;
+      loadStatus.succeed();
     } catch {
-      if (!requestGuard.isCurrent(seq)) return;
-      if (!hasLoaded.value || workspaceID.value !== targetWorkspaceID) {
-        permissions.value = [];
-        roles.value = [];
-        hasLoaded.value = false;
-        error.value = true;
-      }
-      workspaceID.value = targetWorkspaceID;
-    } finally {
-      if (requestGuard.isCurrent(seq)) loading.value = false;
+      if (!requestDedup.isCurrent(seq)) return;
+      roles.value = [];
+      loadStatus.fail();
     }
   }
 
-  function ensureWorkspaceRoles(targetWorkspaceID = spaceStore.currentSpace) {
-    return fetchWorkspaceRoles(targetWorkspaceID, false);
+  function updateRoles(targetWorkspaceID: string, nextRoles: RoleOutputObj[]) {
+    if (workspaceID.value !== targetWorkspaceID) return;
+    requestDedup.invalidate();
+    roles.value = normalizeSpaceRoles(nextRoles);
+    loadStatus.succeed();
   }
 
-  function refreshWorkspaceRoles(targetWorkspaceID = spaceStore.currentSpace) {
-    return fetchWorkspaceRoles(targetWorkspaceID, true);
+  /** 同一空间上下文复用已完成数据和在途请求。 */
+  function loadWorkspaceRoles(targetWorkspaceID = spaceStore.currentSpace) {
+    if (!targetWorkspaceID) return;
+    if (workspaceID.value === targetWorkspaceID && loadStatus.status.value === 'loaded') return;
+    resetWorkspaceContext(targetWorkspaceID);
+    return requestDedup.run(targetWorkspaceID, seq => fetchWorkspaceRoles(targetWorkspaceID, seq));
   }
 
   return {
-    ensureWorkspaceRoles,
-    error,
-    hasLoaded,
-    loading,
-    permissions,
-    refreshWorkspaceRoles,
+    loadStatus,
+    loadWorkspaceRoles,
     roles,
-    workspaceID,
+    updateRoles,
   };
 }

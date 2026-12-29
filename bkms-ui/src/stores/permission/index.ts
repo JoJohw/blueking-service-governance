@@ -16,24 +16,33 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { computed } from 'vue';
+import { watch } from 'vue';
 
 import { defineStore } from 'pinia';
 import { buildPermissionMessage, PERMISSION_KEY } from '~/common/permissions';
 import { canUsePermission } from '~/common/permissions/rules';
 import { buildStandardEnvMap, getFeatureSourceEnv } from '~/composables/use-env-manager';
 import { useAppDetail } from '~/stores/app-detail';
+import { useSpaceStore } from '~/stores/space';
 import { useUserStore } from '~/stores/user';
 
-import { createAppEnvAccessSource } from './permission/app-env-access-source';
-import { createWorkspaceRoleSource } from './permission/workspace-role-source';
+import { createAppEnvAccessSource } from './app-env-access-source';
+import { createWorkspaceRoleSource } from './workspace-role-source';
 
-import type { AppEnvAccessOptions } from './permission/app-env-access-source';
+import type { EnvOutput } from '~/@types/v1/env';
 import type { PermissionKey, PermissionResult } from '~/common/permissions';
 import type { PermissionRole, RoleTarget } from '~/common/permissions/rules';
 import type { PermissionEnvTarget, PermissionTarget, PermissionTargetMap } from '~/common/permissions/types';
 
-export type { AppEnvAccessOptions, PermissionEnvTarget, PermissionTarget, PermissionTargetMap };
+export type { PermissionEnvTarget, PermissionTarget, PermissionTargetMap };
+
+export type PermissionCacheUpdate =
+  | { appID: string; envList: EnvOutput[]; type: 'app-env-list' }
+  | { appID: string; envNames: string[]; type: 'deployable-envs' }
+  | { roles: PermissionRole[]; type: 'workspace-roles'; workspaceID: string };
+
+type PermissionCheckArgs<K extends PermissionKey> =
+  undefined extends PermissionTarget<K> ? [target?: PermissionTarget<K>] : [target: PermissionTarget<K>];
 
 /**
  * 权限数据与结果统一入口。
@@ -46,24 +55,22 @@ export const usePermissionStore = defineStore('permission', () => {
   const appDetailStore = useAppDetail();
   const workspaceRoleSource = createWorkspaceRoleSource();
   const appEnvAccessSource = createAppEnvAccessSource();
+  const spaceStore = useSpaceStore();
   const userStore = useUserStore();
-
-  const rolesLoading = computed(() => !workspaceRoleSource.hasLoaded.value && !workspaceRoleSource.error.value);
-  const deployLoading = computed(() => appEnvAccessSource.deployLoadStatus.isLoading);
 
   function permissionLoadingResult(): PermissionResult {
     return { allowed: false, loading: true, message: buildPermissionMessage({ state: 'loading' }) };
   }
 
   function rolesPendingResult(): null | PermissionResult {
-    if (workspaceRoleSource.error.value) {
+    if (workspaceRoleSource.loadStatus.isError.value) {
       return {
         allowed: false,
         loading: false,
         message: buildPermissionMessage({ source: 'workspace', state: 'error' }),
       };
     }
-    if (!workspaceRoleSource.hasLoaded.value) return permissionLoadingResult();
+    if (!workspaceRoleSource.loadStatus.isLoaded.value) return permissionLoadingResult();
     return null;
   }
 
@@ -90,6 +97,7 @@ export const usePermissionStore = defineStore('permission', () => {
 
   /** 部署权限直接消费服务端 perm=deploy 结果，不再用角色规则重复推导。 */
   function getDeployPermission(target: PermissionEnvTarget): PermissionResult {
+    appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
     if (appEnvAccessSource.envLoadStatus.isLoading.value || appEnvAccessSource.deployLoadStatus.isLoading.value) {
       return permissionLoadingResult();
     }
@@ -127,6 +135,21 @@ export const usePermissionStore = defineStore('permission', () => {
     };
   }
 
+  /** 业务已拿到最新权限数据时直接更新当前上下文，避免 permission source 重复请求。 */
+  function updateCache(update: PermissionCacheUpdate) {
+    switch (update.type) {
+      case 'workspace-roles':
+        workspaceRoleSource.updateRoles(update.workspaceID, update.roles);
+        break;
+      case 'app-env-list':
+        appEnvAccessSource.updateEnvList(update.appID, update.envList);
+        break;
+      case 'deployable-envs':
+        appEnvAccessSource.updateDeployableEnvs(update.appID, update.envNames);
+        break;
+    }
+  }
+
   /**
    * 唯一业务查询出口；target 由 permission key 在类型层约束。
    * 1. 部署权限直接读取服务端返回的可部署环境范围；
@@ -134,7 +157,8 @@ export const usePermissionStore = defineStore('permission', () => {
    * 3. 将业务 target 转成 rules.ts 的 RoleTarget；
    * 4. 统一返回 allowed、loading 和 message。
    */
-  function check<K extends PermissionKey>(permission: K, target: PermissionTarget<K>): PermissionResult {
+  function check<K extends PermissionKey>(permission: K, ...args: PermissionCheckArgs<K>): PermissionResult {
+    const [target] = args;
     if (permission === PERMISSION_KEY.ENV_DEPLOY) return getDeployPermission(target as PermissionEnvTarget);
     const pending = rolesPendingResult();
     if (pending) return pending;
@@ -151,31 +175,24 @@ export const usePermissionStore = defineStore('permission', () => {
     };
   }
 
-  async function ensureWorkspacePermission(workspaceID?: string) {
-    await workspaceRoleSource.ensureWorkspaceRoles(workspaceID);
-  }
+  /**
+   * [权限同步] 根据上下文准备对应数据源。
+   * 空间变化只加载角色；应用变化只加载可见环境，部署范围由 check 内部按需加载。
+   */
+  watch(
+    () => spaceStore.currentSpace,
+    () => {
+      workspaceRoleSource.loadWorkspaceRoles();
+    },
+    { immediate: true },
+  );
+  watch(
+    () => appDetailStore.appID,
+    () => {
+      appEnvAccessSource.loadAppEnvAccess();
+    },
+    { immediate: true },
+  );
 
-  async function refreshWorkspacePermission(workspaceID?: string) {
-    await workspaceRoleSource.refreshWorkspaceRoles(workspaceID);
-  }
-
-  async function ensureAppPermission(options: AppEnvAccessOptions = {}) {
-    await appEnvAccessSource.ensureAppEnvAccess(options);
-  }
-
-  async function refreshAppPermission(options: AppEnvAccessOptions = {}) {
-    await appEnvAccessSource.refreshAppEnvAccess(options);
-  }
-
-  return {
-    appEnvAccess: appEnvAccessSource,
-    check,
-    deployLoading,
-    ensureAppPermission,
-    ensureWorkspacePermission,
-    refreshAppPermission,
-    refreshWorkspacePermission,
-    rolesLoading,
-    workspaceRole: workspaceRoleSource,
-  };
+  return { check, updateCache };
 });

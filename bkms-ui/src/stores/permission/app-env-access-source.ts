@@ -20,8 +20,8 @@ import { ref } from 'vue';
 
 import { EnvService } from '~/api/modules/v1/env';
 import { ENV_LIST } from '~/common/permissions';
-import { useLatestRequest } from '~/composables/use-latest-request';
 import { useLoadStatus } from '~/composables/use-load-status';
+import { useRequestDedup } from '~/composables/use-request-dedup';
 import { useAppDetail } from '~/stores/app-detail';
 
 import type { EnvOutput } from '~/@types/v1/env';
@@ -30,56 +30,34 @@ export interface AppEnvAccessOptions {
   withDeploy?: boolean;
 }
 
-interface PendingRequest {
-  appID: string;
-  promise: Promise<void>;
-}
-
 /** 应用环境访问数据源：负责可见环境和可部署环境的按应用加载、缓存和请求保护。 */
 export function createAppEnvAccessSource() {
   const appDetailStore = useAppDetail();
-  function toEnvNameSet(envs: EnvOutput[]) {
-    return new Set(envs.map(env => env.name).filter((name): name is string => !!name));
-  }
-  // appID 只用于 source 内部识别缓存归属，不作为业务权限结果暴露。
   const appID = ref('');
   const envList = ref<EnvOutput[]>([]);
   const deployableEnvNames = ref<Set<string>>(new Set());
-  // 环境列表和可部署范围的生命周期不同，分别维护加载状态。
   const envLoadStatus = useLoadStatus();
   const deployLoadStatus = useLoadStatus();
-  // 两类请求分别守卫，避免一类数据刷新时误作废另一类请求。
-  const envRequestGuard = useLatestRequest();
-  const deployRequestGuard = useLatestRequest();
-  // 同一 app 的并发调用共享在途请求，完成后才允许下一次重新加载。
-  let pendingEnv: null | PendingRequest = null;
-  let pendingDeploy: null | PendingRequest = null;
+  const envRequestDedup = useRequestDedup<string>();
+  const deployRequestDedup = useRequestDedup<string>();
 
-  function resetState(targetAppID: string) {
+  function toEnvNameSet(envs: EnvOutput[]) {
+    return new Set(envs.map(env => env.name).filter((name): name is string => !!name));
+  }
+
+  function resetAppContext(targetAppID: string) {
+    if (appID.value === targetAppID) return;
+
+    // 让旧请求失效
+    envRequestDedup.invalidate();
+    deployRequestDedup.invalidate();
+
+    // 清理旧应用数据
     appID.value = targetAppID;
     envList.value = [];
     deployableEnvNames.value = new Set();
-  }
 
-  /** 清空上下文和在途请求，供无 appID 或切换到空上下文时使用。 */
-  function reset() {
-    envRequestGuard.invalidate();
-    deployRequestGuard.invalidate();
-    pendingEnv = null;
-    pendingDeploy = null;
-    resetState('');
-    envLoadStatus.reset();
-    deployLoadStatus.reset();
-  }
-
-  /** 切换 app 时先清除旧上下文，迟到响应由 request guard 丢弃。 */
-  function switchApp(targetAppID: string) {
-    if (appID.value === targetAppID) return;
-    envRequestGuard.invalidate();
-    deployRequestGuard.invalidate();
-    pendingEnv = null;
-    pendingDeploy = null;
-    resetState(targetAppID);
+    // 重置加载状态
     envLoadStatus.reset();
     deployLoadStatus.reset();
   }
@@ -89,99 +67,78 @@ export function createAppEnvAccessSource() {
     envLoadStatus.start();
     try {
       const list = await EnvService.listAppEnvs({ appID: targetAppID });
-      if (!envRequestGuard.isCurrent(seq)) return;
+      if (!envRequestDedup.isCurrent(seq)) return;
       envList.value = list;
       envLoadStatus.succeed();
     } catch {
-      if (!envRequestGuard.isCurrent(seq)) return;
+      if (!envRequestDedup.isCurrent(seq)) return;
       envList.value = [];
       envLoadStatus.fail();
-    } finally {
-      if (envRequestGuard.isCurrent(seq)) pendingEnv = null;
     }
   }
 
-  /** 命中同 app 缓存或在途请求时复用，避免多个页面重复拉取可见环境。 */
+  /** 同一 app 的缓存或在途请求直接复用。 */
   async function loadEnvList(targetAppID: string) {
     if (envLoadStatus.isLoaded.value) return;
-    if (pendingEnv?.appID === targetAppID) return pendingEnv.promise;
-    const seq = envRequestGuard.next();
-    const promise = requestEnvList(targetAppID, seq);
-    pendingEnv = { appID: targetAppID, promise };
-    return promise;
+    await envRequestDedup.run(targetAppID, seq => requestEnvList(targetAppID, seq));
   }
 
   /** 可部署范围直接使用服务端 perm=deploy 结果，不由前端角色模板推导。 */
   async function requestDeployableEnvs(targetAppID: string, seq: number) {
     try {
       const list = await EnvService.listAppEnvs({ appID: targetAppID, perm: ENV_LIST.PERM_DEPLOY });
-      if (!deployRequestGuard.isCurrent(seq)) return;
+      if (!deployRequestDedup.isCurrent(seq)) return;
       deployableEnvNames.value = toEnvNameSet(list);
       deployLoadStatus.succeed();
     } catch {
-      if (!deployRequestGuard.isCurrent(seq)) return;
+      if (!deployRequestDedup.isCurrent(seq)) return;
       deployableEnvNames.value = new Set();
       deployLoadStatus.fail();
-    } finally {
-      if (deployRequestGuard.isCurrent(seq)) pendingDeploy = null;
     }
   }
 
-  /** 可部署范围只复用同 app 的在途请求，完成后下次按需重新获取。 */
+  /** 可部署范围同样复用已完成数据和在途请求。 */
   async function loadDeployableEnvs(targetAppID: string) {
-    if (pendingDeploy?.appID === targetAppID) return pendingDeploy.promise;
-    const seq = deployRequestGuard.next();
-    deployLoadStatus.start();
-    const promise = requestDeployableEnvs(targetAppID, seq);
-    pendingDeploy = { appID: targetAppID, promise };
-    return promise;
+    if (deployLoadStatus.isLoaded.value) return;
+    await deployRequestDedup.run(targetAppID, seq => {
+      deployLoadStatus.start();
+      return requestDeployableEnvs(targetAppID, seq);
+    });
   }
 
-  /** 普通环境页面只调用这条链路，不触发可部署范围请求。 */
-  async function ensureAppEnvList(targetAppID = appDetailStore.appID) {
+  function updateEnvList(targetAppID: string, nextEnvList: EnvOutput[]) {
+    if (appID.value !== targetAppID) return;
+    envRequestDedup.invalidate();
+    envList.value = nextEnvList;
+    envLoadStatus.succeed();
+  }
+
+  function updateDeployableEnvs(targetAppID: string, nextEnvNames: string[]) {
+    if (appID.value !== targetAppID) return;
+    deployRequestDedup.invalidate();
+    deployableEnvNames.value = new Set(nextEnvNames);
+    deployLoadStatus.succeed();
+  }
+
+  /** 先同步 app 上下文，再按需加载可见环境和部署范围。 */
+  async function loadAppEnvAccess(options: AppEnvAccessOptions = {}) {
+    const targetAppID = appDetailStore.appID;
     if (!targetAppID) {
-      reset();
+      resetAppContext('');
       return;
     }
-    switchApp(targetAppID);
-    await loadEnvList(targetAppID);
-  }
-
-  /** 部署相关入口显式调用这条链路，按需加载服务端可部署范围。 */
-  async function ensureDeployableEnvs(targetAppID = appDetailStore.appID) {
-    if (!targetAppID) {
-      reset();
-      return;
-    }
-    switchApp(targetAppID);
-    await loadDeployableEnvs(targetAppID);
-  }
-
-  /** 对外入口：默认只准备可见环境，withDeploy=true 时再准备部署范围。 */
-  async function ensureAppEnvAccess(options: AppEnvAccessOptions = {}) {
-    await ensureAppEnvList();
-    if (options.withDeploy) await ensureDeployableEnvs();
-  }
-
-  /** 对外刷新入口：强制刷新可见环境，部署范围是否刷新由调用方显式决定。 */
-  async function refreshAppEnvAccess(options: AppEnvAccessOptions = {}) {
-    const targetAppID = appID.value || appDetailStore.appID;
-    if (!targetAppID) return;
-    switchApp(targetAppID);
-    envRequestGuard.invalidate();
-    pendingEnv = null;
-    envLoadStatus.reset();
+    resetAppContext(targetAppID);
     await loadEnvList(targetAppID);
     if (options.withDeploy) await loadDeployableEnvs(targetAppID);
   }
 
-  // 只暴露状态数据和两个对外命令，缓存键、请求守卫和细粒度加载方法保持私有。
   return {
     deployableEnvNames,
     deployLoadStatus,
-    ensureAppEnvAccess,
     envList,
     envLoadStatus,
-    refreshAppEnvAccess,
+    loadAppEnvAccess,
+    updateDeployableEnvs,
+    updateEnvList,
   };
 }

@@ -24,6 +24,9 @@ import { usePermissionStore } from '~/stores/permission';
 import { useSpaceStore } from '~/stores/space';
 import { useUserStore } from '~/stores/user';
 
+import type { PermissionRole } from '~/common/permissions/rules';
+import type { PermissionEnvTarget } from '~/stores/permission';
+
 const mocks = vi.hoisted(() => ({
   listAppEnvs: vi.fn(),
   listWorkspaceRoles: vi.fn(),
@@ -48,30 +51,65 @@ describe('permission store', () => {
   it('空间角色权限在同一空间复用已加载结果', async () => {
     const store = usePermissionStore();
 
-    await store.ensureWorkspacePermission('ws-a');
-    await store.ensureWorkspacePermission('ws-a');
-
+    await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1));
+    expect(store.check(PERMISSION_KEY.SPACE_VIEW)).toMatchObject({ allowed: false });
     expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1);
     expect(mocks.listWorkspaceRoles).toHaveBeenCalledWith({ workspaceID: 'ws-a' }, { needRes: true });
   });
 
-  it('普通应用权限只加载可见环境列表', async () => {
+  it('业务更新角色后可直接写入权限缓存', async () => {
     const store = usePermissionStore();
+    const roles: PermissionRole[] = [
+      {
+        appScope: { apps: [], mode: 'all' },
+        envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+        members: ['alice'],
+        name: '测试角色',
+        permissions: ['env.create'],
+        roleCode: 'custom',
+      },
+    ];
 
-    await store.ensureAppPermission();
+    await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1));
+    store.updateCache({ roles, type: 'workspace-roles', workspaceID: 'ws-a' });
+
+    expect(store.check(PERMISSION_KEY.ENV_CREATE)).toMatchObject({ allowed: true, loading: false });
+    expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1);
+  });
+
+  it('普通应用权限只加载可见环境列表', async () => {
+    usePermissionStore();
+
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1));
 
     expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1);
     expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a' });
   });
 
-  it('部署入口显式要求时才加载可部署环境范围', async () => {
+  it('业务更新可部署环境后直接使用新缓存', async () => {
     const store = usePermissionStore();
+    const env: PermissionEnvTarget = { id: 'env-a', name: 'env-a', type: 'standard' };
 
-    await store.ensureAppPermission({ withDeploy: true });
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1));
+    store.updateCache({ appID: 'app-a', envNames: ['env-a'], type: 'deployable-envs' });
+
+    expect(store.check(PERMISSION_KEY.ENV_DEPLOY, env)).toMatchObject({ allowed: true, loading: false });
+    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1);
+  });
+
+  it('部署权限首次判断时才加载可部署环境范围', async () => {
+    const store = usePermissionStore();
+    const env: PermissionEnvTarget = { id: 'env-a', name: 'env-a', type: 'standard' };
+
+    store.check(PERMISSION_KEY.ENV_DEPLOY, env);
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2));
 
     expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2);
     expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a' });
     expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a', perm: 'deploy' });
+
+    store.check(PERMISSION_KEY.ENV_DEPLOY, env);
+    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2);
   });
 
   it('同一个 Pinia 实例返回同一个统一权限 store', () => {
@@ -93,9 +131,9 @@ describe('permission store', () => {
       permissions: ['env.create'],
     });
     const store = usePermissionStore();
-    await store.ensureWorkspacePermission('ws-a');
+    await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1));
     expect(useUserStore().currentUsername).toBe('alice');
-    expect(store.workspaceRole.roles[0]?.members).toEqual(['alice']);
+    expect(store.check(PERMISSION_KEY.ENV_CREATE)).toMatchObject({ allowed: true });
     expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'test' })).toMatchObject({ allowed: true });
     expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'production' })).toMatchObject({ allowed: false });
   });

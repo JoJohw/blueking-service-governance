@@ -21,8 +21,8 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { EnvService } from '~/api/modules/v1/env';
 import { ENV_LIST } from '~/common/permissions';
-import { useLatestRequest } from '~/composables/use-latest-request';
 import { useLoadStatus } from '~/composables/use-load-status';
+import { useRequestDedup } from '~/composables/use-request-dedup';
 
 import type { EnvOutput } from '~/@types/v1/env';
 
@@ -57,8 +57,8 @@ export const useAppEnvPermissionStore = defineStore('appEnvPermission', () => {
   const envLoadStatus = useLoadStatus();
   const deployLoadStatus = useLoadStatus();
   /** 两份数据独立维护请求序号：envList 可能命中缓存，deploy 每次重拉，互不影响过期判断 */
-  const envRequestGuard = useLatestRequest();
-  const deployRequestGuard = useLatestRequest();
+  const envRequestGuard = useRequestDedup();
+  const deployRequestGuard = useRequestDedup();
   /** 同应用并发调用复用同一在途请求，完成后清空，下次加载重新发起 */
   let pendingEnv: null | PendingRequest = null;
   let pendingDeploy: null | PendingRequest = null;

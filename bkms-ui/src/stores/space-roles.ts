@@ -20,7 +20,7 @@ import { ref, watch } from 'vue';
 
 import { defineStore } from 'pinia';
 import { WorkspaceService } from '~/api/modules/v1/workspace';
-import { useLatestRequest } from '~/composables/use-latest-request';
+import { useRequestDedup } from '~/composables/use-request-dedup';
 import { useAppDetail } from '~/stores/app-detail';
 import { useSpaceStore } from '~/stores/space';
 
@@ -45,7 +45,7 @@ export const useSpaceRolesStore = defineStore('spaceRoles', () => {
   const roles = ref<RoleOutputObj[]>([]);
   const workspaceID = ref('');
 
-  const requestGuard = useLatestRequest();
+  const requestGuard = useRequestDedup();
 
   async function fetchRolesList(targetWorkspaceID: string, force = true) {
     if (!targetWorkspaceID) return;
