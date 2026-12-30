@@ -66,8 +66,7 @@ describe('permission store', () => {
     expect(mocks.listWorkspaceRoles).toHaveBeenCalledWith({ workspaceID: 'ws-a' }, { needRes: true });
   });
 
-  it('业务更新角色后可直接写入权限缓存', async () => {
-    const store = usePermissionStore();
+  it('加载角色后直接使用角色权限结果', async () => {
     const roles: PermissionRole[] = [
       {
         appScope: { apps: [], mode: 'all' },
@@ -78,10 +77,10 @@ describe('permission store', () => {
         roleCode: 'custom',
       },
     ];
+    mocks.listWorkspaceRoles.mockResolvedValue({ data: roles, permissions: ['env.create'] });
+    const store = usePermissionStore();
 
     await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1));
-    store.updateCache({ roles, type: 'workspace-roles', workspaceID: 'ws-a' });
-
     expect(store.check(PERMISSION_KEY.ENV_CREATE)).toMatchObject({ allowed: true, loading: false });
     expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1);
   });
@@ -95,15 +94,17 @@ describe('permission store', () => {
     expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a' });
   });
 
-  it('业务更新可部署环境后直接使用新缓存', async () => {
-    const store = usePermissionStore();
+  it('使用后端返回的可部署环境判断部署权限', async () => {
     const env: PermissionEnvTarget = { id: 'env-a', name: 'env-a', type: 'standard' };
+    mocks.listAppEnvs.mockImplementation(({ perm }: { perm?: string }) =>
+      perm === 'deploy' ? Promise.resolve([env]) : Promise.resolve([]),
+    );
+    const store = usePermissionStore();
 
-    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1));
-    store.updateCache({ appID: 'app-a', envNames: ['env-a'], type: 'deployable-envs' });
+    store.check(PERMISSION_KEY.ENV_DEPLOY, env);
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2));
 
     expect(store.check(PERMISSION_KEY.ENV_DEPLOY, env)).toMatchObject({ allowed: true, loading: false });
-    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1);
   });
 
   it('部署权限首次判断时才加载可部署环境范围', async () => {
@@ -122,8 +123,6 @@ describe('permission store', () => {
   });
 
   it('权限判断和成员管理共用一份角色请求与缓存', async () => {
-    const memberRolesStore = useSpaceRolesStore();
-    const permissionStore = usePermissionStore();
     const roles: PermissionRole[] = [
       {
         appScope: { apps: [], mode: 'all' },
@@ -134,9 +133,11 @@ describe('permission store', () => {
         roleCode: 'custom',
       },
     ];
+    mocks.listWorkspaceRoles.mockResolvedValue({ data: roles, permissions: ['env.create'] });
+    const memberRolesStore = useSpaceRolesStore();
+    const permissionStore = usePermissionStore();
 
     await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalled());
-    permissionStore.updateCache({ roles, type: 'workspace-roles', workspaceID: 'ws-a' });
 
     expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1);
     expect(memberRolesStore.roles).toEqual(roles);
@@ -204,22 +205,30 @@ describe('permission store', () => {
     });
 
     it('部署总览区分无可用环境与无部署权限，实例列表带出环境名', async () => {
-      mocks.listWorkspaceRoles.mockResolvedValue({ data: [], permissions: [] });
-      const store = usePermissionStore();
-      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).loading).toBe(false));
+      const createStore = () => {
+        setActivePinia(createPinia());
+        useAppDetail().updateAppID('app-a');
+        return usePermissionStore();
+      };
 
       // 没有可用环境
+      mocks.listAppEnvs.mockReset().mockResolvedValue([]);
+      let store = createStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).loading).toBe(false));
       expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe(
         '当前应用暂无可用环境，请先创建环境或联系空间管理员创建。',
       );
 
       // 有可用环境但均无部署权限
-      store.updateCache({
-        appID: 'app-a',
-        envList: [{ id: 'env-a', name: 'prod', displayName: '生产', type: 'production' }],
-        type: 'app-env-list',
-      });
-      store.updateCache({ appID: 'app-a', envNames: [], type: 'deployable-envs' });
+      mocks.listAppEnvs
+        .mockReset()
+        .mockImplementation(({ perm }: { perm?: string }) =>
+          perm === 'deploy'
+            ? Promise.resolve([])
+            : Promise.resolve([{ id: 'env-a', name: 'prod', displayName: '生产', type: 'production' }]),
+        );
+      store = createStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).loading).toBe(false));
       expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe(
         '你暂无将该应用部署到任何环境的权限，请联系空间管理员申请。',
       );
@@ -229,7 +238,16 @@ describe('permission store', () => {
       ).toBe('你暂无将该应用部署到「生产」的权限，请联系空间管理员申请。');
 
       // 仅部分环境可部署
-      store.updateCache({ appID: 'app-a', envNames: ['prod'], type: 'deployable-envs' });
+      mocks.listAppEnvs.mockReset().mockImplementation(({ perm }: { perm?: string }) =>
+        perm === 'deploy'
+          ? Promise.resolve([{ id: 'env-a', name: 'prod', displayName: '生产', type: 'production' }])
+          : Promise.resolve([
+              { id: 'env-a', name: 'prod', displayName: '生产', type: 'production' },
+              { id: 'env-b', name: 'test', displayName: '测试', type: 'test' },
+            ]),
+      );
+      store = createStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).loading).toBe(false));
       expect(store.check(PERMISSION_KEY.ENV_DEPLOY)).toMatchObject({ allowed: true, message: '' });
       expect(
         store.check(PERMISSION_KEY.ENV_DEPLOY, { id: 'env-b', name: 'test', displayName: '测试', type: 'test' })

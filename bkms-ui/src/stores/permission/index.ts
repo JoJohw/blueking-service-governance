@@ -29,17 +29,11 @@ import { useUserStore } from '~/stores/user';
 
 import { createAppEnvAccessSource } from './app-env-access-source';
 
-import type { EnvOutput } from '~/@types/v1/env';
 import type { PermissionKey, PermissionMessageTarget, PermissionResult } from '~/common/permissions';
 import type { PermissionRole, RoleTarget } from '~/common/permissions/rules';
 import type { PermissionEnvTarget, PermissionTarget, PermissionTargetMap } from '~/common/permissions/types';
 
 export type { PermissionEnvTarget, PermissionTarget, PermissionTargetMap };
-
-export type PermissionCacheUpdate =
-  | { appID: string; envList: EnvOutput[]; type: 'app-env-list' }
-  | { appID: string; envNames: string[]; type: 'deployable-envs' }
-  | { roles: PermissionRole[]; type: 'workspace-roles'; workspaceID: string };
 
 type PermissionCheckArgs<K extends PermissionKey> =
   undefined extends PermissionTarget<K> ? [target?: PermissionTarget<K>] : [target: PermissionTarget<K>];
@@ -58,6 +52,7 @@ export const usePermissionStore = defineStore('permission', () => {
   const spaceStore = useSpaceStore();
   const userStore = useUserStore();
   const workspaceRoleError = computed(() => spaceRolesStore.loadStatus.isError);
+  const deployableEnvList = computed(() => appEnvAccessSource.deployableEnvList.value);
   const envList = computed(() => appEnvAccessSource.envList.value);
   const deployableEnvNames = computed(() => appEnvAccessSource.deployableEnvNames.value);
 
@@ -167,21 +162,6 @@ export const usePermissionStore = defineStore('permission', () => {
     };
   }
 
-  /** 业务已拿到最新权限数据时直接更新当前上下文，避免 permission source 重复请求。 */
-  function updateCache(update: PermissionCacheUpdate) {
-    switch (update.type) {
-      case 'workspace-roles':
-        spaceRolesStore.updateRoles(update.workspaceID, update.roles);
-        break;
-      case 'app-env-list':
-        appEnvAccessSource.updateEnvList(update.appID, update.envList);
-        break;
-      case 'deployable-envs':
-        appEnvAccessSource.updateDeployableEnvs(update.appID, update.envNames);
-        break;
-    }
-  }
-
   function retryWorkspaceRoles() {
     const workspaceID = spaceStore.currentSpace || spaceRolesStore.workspaceID;
     if (!workspaceID) return;
@@ -267,11 +247,11 @@ export const usePermissionStore = defineStore('permission', () => {
 
   return {
     check,
+    deployableEnvList,
     deployableEnvNames,
     envList,
     retryAppEnvAccess,
     retryWorkspaceRoles,
-    updateCache,
     workspaceRoleError,
   };
 });

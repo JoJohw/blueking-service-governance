@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { EnvService } from '~/api/modules/v1/env';
 import { ENV_LIST } from '~/common/permissions';
@@ -35,15 +35,14 @@ export function createAppEnvAccessSource() {
   const appDetailStore = useAppDetail();
   const appID = ref('');
   const envList = ref<EnvOutput[]>([]);
-  const deployableEnvNames = ref<Set<string>>(new Set());
+  const deployableEnvList = ref<EnvOutput[]>([]);
+  const deployableEnvNames = computed(
+    () => new Set(deployableEnvList.value.map(env => env.name).filter((name): name is string => !!name)),
+  );
   const envLoadStatus = useLoadStatus();
   const deployLoadStatus = useLoadStatus();
   const envRequestDedup = useRequestDedup<string>();
   const deployRequestDedup = useRequestDedup<string>();
-
-  function toEnvNameSet(envs: EnvOutput[]) {
-    return new Set(envs.map(env => env.name).filter((name): name is string => !!name));
-  }
 
   function resetAppContext(targetAppID: string) {
     if (appID.value === targetAppID) return;
@@ -55,7 +54,7 @@ export function createAppEnvAccessSource() {
     // 清理旧应用数据
     appID.value = targetAppID;
     envList.value = [];
-    deployableEnvNames.value = new Set();
+    deployableEnvList.value = [];
 
     // 重置加载状态
     envLoadStatus.reset();
@@ -88,11 +87,11 @@ export function createAppEnvAccessSource() {
     try {
       const list = await EnvService.listAppEnvs({ appID: targetAppID, perm: ENV_LIST.PERM_DEPLOY });
       if (!deployRequestDedup.isCurrent(seq)) return;
-      deployableEnvNames.value = toEnvNameSet(list);
+      deployableEnvList.value = list;
       deployLoadStatus.succeed();
     } catch {
       if (!deployRequestDedup.isCurrent(seq)) return;
-      deployableEnvNames.value = new Set();
+      deployableEnvList.value = [];
       deployLoadStatus.fail();
     }
   }
@@ -113,10 +112,10 @@ export function createAppEnvAccessSource() {
     envLoadStatus.succeed();
   }
 
-  function updateDeployableEnvs(targetAppID: string, nextEnvNames: string[]) {
+  function updateDeployableEnvs(targetAppID: string, nextEnvList: EnvOutput[]) {
     if (appID.value !== targetAppID) return;
     deployRequestDedup.invalidate();
-    deployableEnvNames.value = new Set(nextEnvNames);
+    deployableEnvList.value = nextEnvList;
     deployLoadStatus.succeed();
   }
 
@@ -133,6 +132,7 @@ export function createAppEnvAccessSource() {
   }
 
   return {
+    deployableEnvList,
     deployableEnvNames,
     deployLoadStatus,
     envList,
