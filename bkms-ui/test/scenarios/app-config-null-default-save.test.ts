@@ -51,10 +51,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('vue-i18n', async () => (await import('../helpers/mock-i18n')).i18nMockFactory());
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getAppPermission: () => mocks.appPermission,
-  }),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => mocks.appPermission }),
 }));
 
 vi.mock('bkui-vue', async importOriginal => ({

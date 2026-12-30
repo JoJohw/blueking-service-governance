@@ -50,10 +50,8 @@ vi.mock('~/composables/use-env-manager', () => ({
   envTypeMap: { test: { name: '测试' } },
   envTypeTagClassMap: { test: 'env-tag-test' },
 }));
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getEnvPermission: () => mocks.envPermission,
-  }),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => mocks.envPermission }),
 }));
 
 function applyTooltip(el: HTMLElement, binding: { value: unknown }) {

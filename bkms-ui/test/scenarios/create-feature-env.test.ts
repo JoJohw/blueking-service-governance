@@ -75,7 +75,7 @@ vi.mock('vue-router', async () => {
       query: { activeTab: 'overview', view: 'feature-envs', envVars: 'old-env', envName: 'prod' },
     },
   });
-  mocks.route = routerMock.useRoute();
+  mocks.route = routerMock.useRoute() as { query: Record<string, unknown> };
   return {
     ...routerMock,
     useRouter: () => ({ ...routerMock.useRouter(), resolve: mocks.resolve }),
@@ -90,11 +90,10 @@ vi.mock('~/api/modules/v1', () => ({
   EnvService: { listAppEnvs: mocks.listAppEnvs, createFeatureEnv: mocks.createFeatureEnv },
   InstanceService: {},
 }));
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getAppPermission: () => ({ allowed: true, loading: false, message: '' }),
-    getDeployPermission: () => mocks.createPermission,
-    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({
+    check: (permission: string) =>
+      permission === 'env.deploy' ? mocks.createPermission : { allowed: true, loading: false, message: '' },
   }),
 }));
 vi.mock('~/composables/use-deploy-status', () => ({

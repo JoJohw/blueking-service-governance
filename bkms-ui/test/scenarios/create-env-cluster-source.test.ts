@@ -45,9 +45,9 @@ vi.mock('vue-router', async () => {
 });
 vi.mock('~/stores/space', () => ({ useSpaceStore: () => ({ currentSpace: 'ws-1' }) }));
 vi.mock('~/stores/frontend-features', () => ({ useFrontendFeaturesStore: () => mocks.features }));
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getCreateEnvPermission: (envType?: string) => mocks.getCreateEnvPermission(envType),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({
+    check: (_permission: string, target?: { envType?: string }) => mocks.getCreateEnvPermission(target?.envType),
   }),
 }));
 vi.mock('~/api/modules/bkmsserver', () => ({

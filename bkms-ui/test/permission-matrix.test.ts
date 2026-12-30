@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_LIST } from '~/common/permissions';
 import PermissionMatrix from '~/pages/basic/member/role/permission-matrix.vue';
 
-import type { Wrapper } from '@vue/test-utils';
+type Wrapper = ReturnType<typeof mount>;
 
 vi.mock('@blueking/table', async () => {
   const { TableColumnStub, TableStub } = await import('./helpers/mock-table');

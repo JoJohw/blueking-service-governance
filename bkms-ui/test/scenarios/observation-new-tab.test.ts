@@ -56,16 +56,13 @@ vi.mock('~/api/modules/bkmsserver', () => ({
   },
 }));
 vi.mock('~/api/modules/v1', () => ({ BkintegrationsBkmonitorService: { getEnvApm: mocks.getEnvApm } }));
-vi.mock('~/composables/use-space-role-permission', async () => {
-  const { ref } = await import('vue');
-  return {
-    useSpaceRolePermission: () => ({
-      getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
-      getPermission: () => ({ allowed: true, loading: false, message: '' }),
-      rolesLoading: ref(false),
-    }),
-  };
-});
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({
+    check: () => ({ allowed: true, loading: false, message: '' }),
+    workspaceRoleError: false,
+    retryWorkspaceRoles: vi.fn(),
+  }),
+}));
 vi.mock('~/composables/use-env-manager', () => ({ envDetailLocation: vi.fn() }));
 vi.mock('~/stores/app-detail', () => ({ useAppDetail: () => ({ appID: 'demo-app' }) }));
 vi.mock('~/stores/deploy-env', () => ({ useDeployEnvStore: () => ({ currentEnv: testEnv.name }) }));

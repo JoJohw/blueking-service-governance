@@ -92,12 +92,9 @@ vi.mock('~/stores/space', () => ({
   useSpaceStore: () => ({ currentSpace: 'ws-1' }),
 }));
 
-// 本文件只验证 helm 部署流程，不验证权限；mock 掉角色权限避免 fail-closed 把操作按钮置灰
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getEnvPermission: () => ({ allowed: true, loading: false, message: '' }),
-    getPermission: () => ({ allowed: true, loading: false, message: '' }),
-  }),
+// 本文件只验证 helm 部署流程，不验证权限；mock 掉权限判断避免 fail-closed 把操作按钮置灰
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => ({ allowed: true, loading: false, message: '' }) }),
 }));
 
 vi.mock('vue-i18n', async importOriginal => ({

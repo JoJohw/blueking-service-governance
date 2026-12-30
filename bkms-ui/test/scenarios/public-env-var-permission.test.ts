@@ -42,10 +42,8 @@ vi.mock('~/api/modules/v1', () => ({
     listPublicScopedEnvVars: mocks.listPublicVars,
   },
 }));
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getSpacePermission: () => mocks.spacePermission,
-  }),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => mocks.spacePermission }),
 }));
 
 function applyTooltip(el: HTMLElement, binding: { value: unknown }) {

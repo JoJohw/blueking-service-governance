@@ -53,10 +53,8 @@ vi.mock('~/stores/env-detail', async () => {
   });
   return { useEnvDetailStore: () => store };
 });
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getEnvPermission: () => mocks.envPermission,
-  }),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => mocks.envPermission }),
 }));
 vi.mock('~/components/editable-variable-table/index.vue', () => ({
   default: {

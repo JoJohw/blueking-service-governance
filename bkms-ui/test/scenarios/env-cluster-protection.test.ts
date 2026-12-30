@@ -77,10 +77,8 @@ vi.mock('~/stores/env-detail', async () => {
 vi.mock('~/stores/space', () => ({
   useSpaceStore: () => ({ currentSpace: 'ws-1', workspaceDetail: { bkSystems: { bkBCSProjectID: 'project-1' } } }),
 }));
-vi.mock('~/composables/use-space-role-permission', () => ({
-  useSpaceRolePermission: () => ({
-    getEnvPermission: () => mocks.envPermission,
-  }),
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => mocks.envPermission }),
 }));
 vi.mock('~/components/cluster-selector/use-cluster-selector', async () => {
   const { ref } = await import('vue');
