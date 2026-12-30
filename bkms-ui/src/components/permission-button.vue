@@ -26,8 +26,42 @@
     空目标的“无权限”不是真正拒绝，跳过权限状态只保留页面自身禁用逻辑。
 -->
 <template>
+  <!-- 加载失败且可重试时用 Popover 承载「请重试」：bkui Popover 无 wrapper，需自包 span 让 disabled 按钮的 hover 事件穿透触发 -->
+  <Popover
+    v-if="errorTip"
+    trigger="hover"
+  >
+    <span class="inline-flex">
+      <component
+        :is="is"
+        v-bind="$attrs"
+        :disabled="mergedDisabled"
+        :loading="isButton ? mergedLoading : undefined"
+        @click="handleClick"
+      >
+        <slot :disabled="effectiveDisabled" />
+      </component>
+    </span>
+    <template #content>
+      <i18n-t
+        :keypath="errorTip.template"
+        tag="span"
+      >
+        <template #action>
+          <Button
+            text
+            theme="primary"
+            @click="handleRetry"
+          >
+            {{ $t('请重试') }}
+          </Button>
+        </template>
+      </i18n-t>
+    </template>
+  </Popover>
   <component
     :is="is"
+    v-else
     v-bk-tooltips="tooltipConfig"
     v-bind="$attrs"
     :disabled="mergedDisabled"
@@ -42,9 +76,10 @@
   import { computed } from 'vue';
   import type { Component } from 'vue';
 
-  import { Button } from 'bkui-vue';
+  import { Button, Popover } from 'bkui-vue';
+  import { getPermissionErrorTip } from '~/common/permissions';
 
-  import type { PermissionResult } from '~/common/permissions';
+  import type { PermissionResult, PermissionTip } from '~/common/permissions';
 
   interface BkTooltipsConfig extends Record<string, unknown> {
     content?: string;
@@ -127,9 +162,20 @@
 
   const isButton = computed(() => props.is === Button);
 
+  /** 加载失败且带重试回调时在浮层内提供「请重试」；重试触发 store 状态翻转为 loading，浮层随 errorTip 置空自然收起。 */
+  const errorTip = computed<null | PermissionTip>(() => {
+    const permission = props.permission;
+    if (!permission?.retry || !permission.errorSource || permission.allowed || permission.loading) return null;
+    return getPermissionErrorTip(permission.errorSource);
+  });
+
   function handleClick(event: MouseEvent) {
     /** 防止禁用/加载期间由事件冒泡或异步状态切换绕过原生 disabled 拦截，确保不触发业务动作 */
     if (clickDisabled.value) return;
     emit('click', event);
+  }
+
+  function handleRetry() {
+    props.permission?.retry?.();
   }
 </script>

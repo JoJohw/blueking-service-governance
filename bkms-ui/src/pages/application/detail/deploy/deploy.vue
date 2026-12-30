@@ -213,7 +213,7 @@
           ref="deployOverviewRef"
           @create-feature-env="handleShowCreateFeatureEnv"
           @deploy="handleOverviewDeploy"
-          @refresh-env-list="handleRefreshEnvList"
+          @refresh-env-list="refreshEnvSelectPanel"
           @update:deploy-targets="handleOverviewDeployTargetsUpdate"
           @view-instances="handleViewEnvInstances"
         />
@@ -374,15 +374,6 @@
                 >
                   {{ $t('立即部署') }}
                 </PermissionButton>
-                <Button
-                  v-if="permissionLoadError"
-                  class="mt-[8px] ml-[8px]"
-                  text
-                  theme="primary"
-                  @click="retryAppEnvPermission"
-                >
-                  {{ $t('重试') }}
-                </Button>
               </BkmsException>
             </Skeleton>
           </div>
@@ -774,11 +765,6 @@
       : undefined;
   });
   const ignoreEnvPermission = computed(() => !curEnv.value || !trpcDeployStore.curEnvItem?.name);
-  const permissionLoadError = computed(() => permissionStore.appEnvAccessError);
-
-  function retryAppEnvPermission() {
-    permissionStore.retryAppEnvAccess();
-  }
 
   const isEnvSelectInline = ref(false);
 
@@ -1386,12 +1372,6 @@
     }
 
     refreshFeatureEnvData();
-  }
-
-  /** 总览刷新同时重试应用环境/可部署环境权限数据 */
-  async function handleRefreshEnvList() {
-    await refreshEnvSelectPanel();
-    retryAppEnvPermission();
   }
 
   function handleShowCreateFeatureEnv() {

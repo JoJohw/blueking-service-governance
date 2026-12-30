@@ -19,6 +19,7 @@
 import { PERMISSION_LIST } from './catalog';
 
 import type { PermissionItem, PermissionKey } from './catalog';
+import type { PermissionErrorSource } from './message';
 import type { RoleOutputObj, RoleResourceOutputObj } from '~/@types/v1/workspace';
 
 const PERMISSION_ITEM_MAP = new Map<string, PermissionItem>(PERMISSION_LIST.map(item => [item.key, item]));
@@ -29,10 +30,14 @@ const BUILTIN_ROLE_KEYS = new Set<string>(['admin', 'developer', 'operator', 'sr
 export interface PermissionResult {
   /** 是否允许操作 */
   allowed: boolean;
+  /** 产生失败提示的数据源，供组件按来源渲染重试浮层 */
+  errorSource?: PermissionErrorSource;
   /** 权限是否仍在加载 */
   loading: boolean;
   /** 无权限或加载中的提示文案 */
   message: string;
+  /** 加载失败时的显式重试入口；组件据此在浮层中提供「请重试」 */
+  retry?: () => Promise<void> | void;
 }
 
 /** 权限规则依赖的角色字段：由消费方保证响应结构完整 */

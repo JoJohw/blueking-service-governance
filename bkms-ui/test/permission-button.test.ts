@@ -17,7 +17,7 @@
  */
 
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import PermissionButton from '~/components/permission-button.vue';
 
 interface PermissionState {
@@ -51,6 +51,15 @@ function makePermission(partial: Partial<PermissionState> = {}): PermissionState
     ...partial,
   };
 }
+
+const popoverStub = {
+  name: 'Popover',
+  template: '<div class="permission-retry-popover"><slot /><slot name="content" /></div>',
+};
+const i18nTStub = {
+  name: 'I18nT',
+  template: '<span class="i18n-t-stub"><slot name="action" /></span>',
+};
 
 function renderButton(props: Record<string, unknown> = {}, slot = '部署') {
   const tooltip = createTooltipsDirective();
@@ -193,6 +202,43 @@ describe('PermissionButton', () => {
       permission: makePermission({ allowed: false, message: '暂无部署权限' }),
     });
 
+    expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });
+  });
+
+  it('加载失败且带重试回调时，在浮层中提供重试入口', async () => {
+    const retry = vi.fn();
+    const tooltip = createTooltipsDirective();
+    const wrapper = mount(PermissionButton, {
+      props: {
+        permission: {
+          allowed: false,
+          loading: false,
+          message: '权限加载失败，请重试',
+          errorSource: 'workspace',
+          retry,
+        },
+      },
+      slots: { default: '部署' },
+      global: {
+        directives: { 'bk-tooltips': tooltip.directive },
+        stubs: { Popover: popoverStub, 'i18n-t': i18nTStub },
+        mocks: { $t: (key: string) => key },
+      },
+    });
+
+    expect(wrapper.find('.permission-retry-popover').exists()).toBe(true);
+    expect(tooltip.calls).toHaveLength(0);
+
+    const retryButton = wrapper.findAll('button').find(button => button.text() === '请重试');
+    expect(retryButton).toBeTruthy();
+    await retryButton?.trigger('click');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('无权限拒绝态不渲染重试浮层，仍走 tooltips 提示', () => {
+    const { wrapper } = renderButton({ permission: makePermission({ allowed: false, message: '暂无部署权限' }) });
+
+    expect(wrapper.find('.permission-retry-popover').exists()).toBe(false);
     expect(tooltipOf(wrapper)).toEqual({ content: '暂无部署权限', disabled: false });
   });
 });

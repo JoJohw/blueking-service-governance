@@ -32,7 +32,7 @@
       <template #aside>
         <ConfigFileList
           :active-id="activeDefID"
-          :create-disabled="envListLoadFailed"
+          :create-disabled="envListLoadFailed || !editPermission.allowed"
           :files="fileListItems"
           :loading="isLoading || listLoading || appDetailStore.loading"
           @create="handleOpenCreateFile"
@@ -91,6 +91,8 @@
               <div class="mb-[16px] shrink-0">
                 <BkmsContent
                   class="info-title shadow-[0_2px_4px_0_var(--bkms-shadow-card)]"
+                  :edit-disabled="!editPermission.allowed"
+                  :edit-disabled-tips="editPermission.message"
                   :show-edit-icon="!isFileInfoEditing && (isFrameworkFile || !envListLoadFailed)"
                   :title="$t('文件信息')"
                   @edit="handleFileInfoEdit"
@@ -301,6 +303,8 @@
               <div class="min-h-[500px] flex-1">
                 <BkmsContent
                   class="yaml-content info-title flex h-full flex-col shadow-[0_2px_4px_0_var(--bkms-shadow-card)]"
+                  :edit-disabled="!editPermission.allowed"
+                  :edit-disabled-tips="editPermission.message"
                   :show-edit-icon="!isEditing && !isFileInfoEditing && canEditContent"
                   @edit="handleStartEdit"
                 >
@@ -594,6 +598,7 @@
   import { parse as parseYaml } from 'yaml';
   import { AppConfigFilesService, EnvService, EnvvarsService } from '~/api/modules/v1';
   import { BKMS_REGEX } from '~/common/const';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import { hasErrorCode, showApiErrorMessage } from '~/common/util';
   import MsEditor from '~/components/monaco-editor/ms-editor.vue';
   import Layout from '~/components/skeleton/skeleton-layout';
@@ -621,6 +626,7 @@
   } from '~/pages/application/detail/app-config/use-config-file-defs';
   import VersionListSideslider from '~/pages/application/detail/app-config/version-list-sideslider.vue';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import type { UpdateDefInput } from '~/@types/v1/app-config-file-defs';
   import type { EnvOutput } from '~/@types/v1/env';
@@ -639,6 +645,8 @@
 
   const { t } = useI18n();
   const appDetailStore = useAppDetail();
+  const permissionStore = usePermissionStore();
+  const editPermission = computed(() => permissionStore.check(PERMISSION_KEY.APP_EDIT));
   const { getEnvStorageKey, getStoredEnvName, saveEnvNameToStorage } = useAppConfigEnv();
   const { confirmBox } = useLeaveConfirm();
   const mountPreviewVisible = inject(MOUNT_PREVIEW_VISIBLE_KEY, ref(false));

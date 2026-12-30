@@ -19,8 +19,8 @@
 <template>
   <BkmsContent
     :collapsible="true"
-    :edit-disabled="!currentEnv?.isDefault"
-    :edit-disabled-tips="$t('全局配置跨环境共享，请先将环境视角切换到「默认配置」后再修改')"
+    :edit-disabled="editDisabled"
+    :edit-disabled-tips="editDisabledTips"
     :editing="isEditing"
     :show-edit-icon="!isEditing"
     @edit="handleEdit"
@@ -142,11 +142,13 @@
 
   import { Button, Message, OverflowTitle, Tag } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
+  import { PERMISSION_KEY } from '~/common/permissions';
   import BkmsContent from '~/components/bkms-content.vue';
   import FieldItem from '~/components/field-item.vue';
   import StartupCommandInput from '~/components/startup-command-input.vue';
   import useSpecField from '~/composables/use-spec-field';
   import { useAppDetail } from '~/stores/app-detail';
+  import { usePermissionStore } from '~/stores/permission';
 
   import type { ExtendedEnv } from './types';
 
@@ -158,6 +160,14 @@
 
   const { t } = useI18n();
   const appDetailStore = useAppDetail();
+  const permissionStore = usePermissionStore();
+  const editPermission = computed(() => permissionStore.check(PERMISSION_KEY.APP_EDIT));
+  const editDisabled = computed(() => !props.currentEnv?.isDefault || !editPermission.value.allowed);
+  const editDisabledTips = computed(() =>
+    !editPermission.value.allowed
+      ? editPermission.value.message
+      : t('全局配置跨环境共享，请先将环境视角切换到「默认配置」后再修改'),
+  );
   const { updateStartupConfig } = useSpecField();
 
   // 从 store 获取 appModelSpec

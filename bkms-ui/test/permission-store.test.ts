@@ -37,6 +37,14 @@ vi.mock('~/api/modules/v1/env', () => ({ EnvService: { listAppEnvs: mocks.listAp
 vi.mock('~/api/modules/v1/workspace', () => ({
   WorkspaceService: { listWorkspaceRoles: mocks.listWorkspaceRoles },
 }));
+vi.mock('~/modules/i18n', () => ({
+  i18n: {
+    global: {
+      t: (key: string, values: Record<string, string> = {}) =>
+        key.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match),
+    },
+  },
+}));
 
 describe('permission store', () => {
   beforeEach(() => {
@@ -159,5 +167,102 @@ describe('permission store', () => {
     expect(store.check(PERMISSION_KEY.ENV_CREATE)).toMatchObject({ allowed: true });
     expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'test' })).toMatchObject({ allowed: true });
     expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'production' })).toMatchObject({ allowed: false });
+  });
+
+  describe('权限提示文案', () => {
+    it('无权限时按权限类型输出中文动作，不露出权限 key', async () => {
+      mocks.listWorkspaceRoles.mockResolvedValue({ data: [], permissions: [] });
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1));
+
+      expect(store.check(PERMISSION_KEY.ENV_CREATE).message).toBe('你暂无创建标准环境的权限，请联系空间管理员申请。');
+      expect(store.check(PERMISSION_KEY.APP_DELETE).message).toBe('你暂无删除该应用的权限，请联系空间管理员申请。');
+      expect(store.check(PERMISSION_KEY.APP_EDIT).message).toBe('你暂无编辑该应用配置的权限，请联系空间管理员申请。');
+    });
+
+    it('新建环境类型未授权时带出具体环境类型名', async () => {
+      mocks.listWorkspaceRoles.mockResolvedValue({
+        data: [
+          {
+            appScope: { apps: [], mode: 'all' },
+            envScope: { envs: [], envTypes: ['test'], mode: 'types' },
+            members: ['alice'],
+            name: '测试角色',
+            permissions: ['env.create'],
+            roleCode: 'custom',
+          },
+        ],
+        permissions: ['env.create'],
+      });
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(mocks.listWorkspaceRoles).toHaveBeenCalledTimes(1));
+
+      expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'test' }).message).toBe('');
+      expect(store.check(PERMISSION_KEY.ENV_CREATE, { envType: 'production' }).message).toBe(
+        '你暂无创建「生产」环境的权限，请联系空间管理员申请。',
+      );
+    });
+
+    it('部署总览区分无可用环境与无部署权限，实例列表带出环境名', async () => {
+      mocks.listWorkspaceRoles.mockResolvedValue({ data: [], permissions: [] });
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).loading).toBe(false));
+
+      // 没有可用环境
+      expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe(
+        '当前应用暂无可用环境，请先创建环境或联系空间管理员创建。',
+      );
+
+      // 有可用环境但均无部署权限
+      store.updateCache({
+        appID: 'app-a',
+        envList: [{ id: 'env-a', name: 'prod', displayName: '生产', type: 'production' }],
+        type: 'app-env-list',
+      });
+      store.updateCache({ appID: 'app-a', envNames: [], type: 'deployable-envs' });
+      expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe(
+        '你暂无将该应用部署到任何环境的权限，请联系空间管理员申请。',
+      );
+      expect(
+        store.check(PERMISSION_KEY.ENV_DEPLOY, { id: 'env-a', name: 'prod', displayName: '生产', type: 'production' })
+          .message,
+      ).toBe('你暂无将该应用部署到「生产」的权限，请联系空间管理员申请。');
+
+      // 仅部分环境可部署
+      store.updateCache({ appID: 'app-a', envNames: ['prod'], type: 'deployable-envs' });
+      expect(store.check(PERMISSION_KEY.ENV_DEPLOY)).toMatchObject({ allowed: true, message: '' });
+      expect(
+        store.check(PERMISSION_KEY.ENV_DEPLOY, { id: 'env-b', name: 'test', displayName: '测试', type: 'test' })
+          .message,
+      ).toBe('你暂无将该应用部署到「测试」的权限，请联系空间管理员申请。');
+    });
+
+    it('角色加载失败输出权限加载失败提示', async () => {
+      mocks.listWorkspaceRoles.mockRejectedValue(new Error('network'));
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(store.workspaceRoleError).toBe(true));
+      const result = store.check(PERMISSION_KEY.APP_EDIT);
+      expect(result.message).toBe('权限加载失败，请重试');
+      expect(result.errorSource).toBe('workspace');
+      expect(result.retry).toBeTypeOf('function');
+    });
+
+    it('应用环境列表加载失败输出应用环境加载失败提示', async () => {
+      mocks.listWorkspaceRoles.mockResolvedValue({ data: [], permissions: [] });
+      mocks.listAppEnvs.mockRejectedValue(new Error('network'));
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe('应用环境加载失败，请重试'));
+      expect(store.check(PERMISSION_KEY.ENV_DEPLOY).errorSource).toBe('env-list');
+    });
+
+    it('可部署环境列表加载失败输出可部署环境加载失败提示', async () => {
+      mocks.listWorkspaceRoles.mockResolvedValue({ data: [], permissions: [] });
+      mocks.listAppEnvs.mockImplementation(({ perm }: { perm?: string }) =>
+        perm === 'deploy' ? Promise.reject(new Error('network')) : Promise.resolve([]),
+      );
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe('可部署环境加载失败，请重试'));
+      expect(store.check(PERMISSION_KEY.ENV_DEPLOY).errorSource).toBe('deployable-env');
+    });
   });
 });

@@ -21,7 +21,7 @@ import { computed, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { buildPermissionMessage, PERMISSION_KEY } from '~/common/permissions';
 import { canUsePermission } from '~/common/permissions/rules';
-import { buildStandardEnvMap, getFeatureSourceEnv } from '~/composables/use-env-manager';
+import { buildStandardEnvMap, envTypeMap, getFeatureSourceEnv } from '~/composables/use-env-manager';
 import { useAppDetail } from '~/stores/app-detail';
 import { useSpaceStore } from '~/stores/space';
 import { useSpaceRolesStore } from '~/stores/space-roles';
@@ -30,7 +30,7 @@ import { useUserStore } from '~/stores/user';
 import { createAppEnvAccessSource } from './app-env-access-source';
 
 import type { EnvOutput } from '~/@types/v1/env';
-import type { PermissionKey, PermissionResult } from '~/common/permissions';
+import type { PermissionKey, PermissionMessageTarget, PermissionResult } from '~/common/permissions';
 import type { PermissionRole, RoleTarget } from '~/common/permissions/rules';
 import type { PermissionEnvTarget, PermissionTarget, PermissionTargetMap } from '~/common/permissions/types';
 
@@ -58,9 +58,6 @@ export const usePermissionStore = defineStore('permission', () => {
   const spaceStore = useSpaceStore();
   const userStore = useUserStore();
   const workspaceRoleError = computed(() => spaceRolesStore.loadStatus.isError);
-  const appEnvAccessError = computed(
-    () => appEnvAccessSource.envLoadStatus.isError.value || appEnvAccessSource.deployLoadStatus.isError.value,
-  );
   const envList = computed(() => appEnvAccessSource.envList.value);
   const deployableEnvNames = computed(() => appEnvAccessSource.deployableEnvNames.value);
 
@@ -74,6 +71,8 @@ export const usePermissionStore = defineStore('permission', () => {
         allowed: false,
         loading: false,
         message: buildPermissionMessage({ source: 'workspace', state: 'error' }),
+        errorSource: 'workspace',
+        retry: retryWorkspaceRoles,
       };
     }
     if (!spaceRolesStore.loadStatus.isLoaded) return permissionLoadingResult();
@@ -103,7 +102,10 @@ export const usePermissionStore = defineStore('permission', () => {
 
   /** 部署权限直接消费服务端 perm=deploy 结果，不再用角色规则重复推导。 */
   function getDeployPermission(target?: PermissionEnvTarget): PermissionResult {
-    appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
+    // 成功结果由数据源缓存；失败后保持错误态，避免 check 重复触发请求，仅通过 retry 显式重试
+    if (!appEnvAccessSource.envLoadStatus.isError.value && !appEnvAccessSource.deployLoadStatus.isError.value) {
+      appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
+    }
     if (appEnvAccessSource.envLoadStatus.isLoading.value || appEnvAccessSource.deployLoadStatus.isLoading.value) {
       return permissionLoadingResult();
     }
@@ -112,6 +114,8 @@ export const usePermissionStore = defineStore('permission', () => {
         allowed: false,
         loading: false,
         message: buildPermissionMessage({ source: 'env-list', state: 'error' }),
+        errorSource: 'env-list',
+        retry: retryAppEnvAccess,
       };
     }
     if (appEnvAccessSource.deployLoadStatus.isError.value) {
@@ -119,6 +123,8 @@ export const usePermissionStore = defineStore('permission', () => {
         allowed: false,
         loading: false,
         message: buildPermissionMessage({ source: 'deployable-env', state: 'error' }),
+        errorSource: 'deployable-env',
+        retry: retryAppEnvAccess,
       };
     }
     if (!appEnvAccessSource.envLoadStatus.isLoaded.value || !appEnvAccessSource.deployLoadStatus.isLoaded.value) {
@@ -126,8 +132,18 @@ export const usePermissionStore = defineStore('permission', () => {
     }
 
     if (!target) {
-      const allowed =
-        appEnvAccessSource.envList.value.length > 0 && appEnvAccessSource.deployableEnvNames.value.size > 0;
+      if (appEnvAccessSource.envList.value.length === 0) {
+        return {
+          allowed: false,
+          loading: false,
+          message: buildPermissionMessage({
+            permission: PERMISSION_KEY.ENV_DEPLOY,
+            reason: 'no-app-env',
+            state: 'denied',
+          }),
+        };
+      }
+      const allowed = appEnvAccessSource.deployableEnvNames.value.size > 0;
       return {
         allowed,
         loading: false,
@@ -176,6 +192,30 @@ export const usePermissionStore = defineStore('permission', () => {
     return appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
   }
 
+  /** 判断权限目标是否为已有的具体环境。 */
+  function isPermissionEnvTarget(target: unknown): target is PermissionEnvTarget {
+    return Boolean(target && typeof target === 'object' && 'id' in target && 'name' in target);
+  }
+
+  /** 判断权限目标是否为创建环境时使用的环境类型。 */
+  function isEnvCreateTarget(target: unknown): target is { envType?: string } {
+    return Boolean(target && typeof target === 'object' && 'envType' in target);
+  }
+
+  /** 将权限目标转换为提示文案需要展示的目标名称。 */
+  function getPermissionMessageTarget(permission: PermissionKey, target: unknown): PermissionMessageTarget | undefined {
+    if (permission === PERMISSION_KEY.ENV_CREATE && isEnvCreateTarget(target) && target.envType) {
+      return { displayName: envTypeMap[target.envType]?.name };
+    }
+    if (isPermissionEnvTarget(target)) return target;
+    return undefined;
+  }
+
+  /** 将已有环境目标转换为权限规则使用的目标格式。 */
+  function getRoleTarget(target: unknown): RoleTarget {
+    return isPermissionEnvTarget(target) ? toRoleTarget(target) : (target as RoleTarget);
+  }
+
   function getDefaultTarget(permission: PermissionKey) {
     if (
       permission === PERMISSION_KEY.APP_DELETE ||
@@ -203,13 +243,13 @@ export const usePermissionStore = defineStore('permission', () => {
 
     const roles = spaceRolesStore.roles as PermissionRole[];
     const typedTarget = effectiveTarget as PermissionTargetMap[K];
-    const roleTarget = typedTarget && 'id' in typedTarget ? toRoleTarget(typedTarget) : typedTarget;
-    const allowed = canUsePermission(roles, userStore.currentUsername, permission, roleTarget as RoleTarget);
-    const envTarget = typedTarget && 'id' in typedTarget ? (typedTarget as PermissionEnvTarget) : undefined;
+    const roleTarget = getRoleTarget(typedTarget);
+    const allowed = canUsePermission(roles, userStore.currentUsername, permission, roleTarget);
+    const messageTarget = getPermissionMessageTarget(permission, typedTarget);
     return {
       allowed,
       loading: false,
-      message: allowed ? '' : buildPermissionMessage({ permission, state: 'denied', target: envTarget }),
+      message: allowed ? '' : buildPermissionMessage({ permission, state: 'denied', target: messageTarget }),
     };
   }
 
@@ -226,7 +266,6 @@ export const usePermissionStore = defineStore('permission', () => {
   );
 
   return {
-    appEnvAccessError,
     check,
     deployableEnvNames,
     envList,

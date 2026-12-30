@@ -49,6 +49,7 @@ const mocks = vi.hoisted(() => ({
   confirmBox: vi.fn(),
   envList: vi.fn(),
   infoBox: vi.fn(),
+  checkAppEdit: vi.fn(() => ({ allowed: true, loading: false, message: '' })),
 }));
 const runtimeState = ref<null | PublicView | undefined>();
 const scopeState = ref({ space: 'space-id', appID: 'app-id' });
@@ -89,6 +90,9 @@ vi.mock('~/stores/space', () => ({
   }),
 }));
 vi.mock('~/composables/use-leave-confirm', () => ({ default: () => ({ confirmBox: mocks.confirmBox }) }));
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: mocks.checkAppEdit }),
+}));
 vi.mock('~/api/modules/v1', () => ({
   AppConfigFileDefsService: {
     listDefaultFilesWithDef: mocks.list,
@@ -151,6 +155,7 @@ const container = { template: '<div><slot /></div>' };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.checkAppEdit.mockReturnValue({ allowed: true, loading: false, message: '' });
   localStorage.removeItem(ENV_STORAGE_KEY);
   scopeState.value = { space: 'space-id', appID: 'app-id' };
   mocks.appType = 'taf';
@@ -212,7 +217,7 @@ async function openEditor(editFileInfo = true) {
         Skeleton: container,
         BkmsContent: {
           name: 'BkmsContent',
-          props: ['title'],
+          props: ['title', 'editDisabled', 'editDisabledTips'],
           template:
             '<section><button data-edit :data-section="title || \'文件内容\'" @click="$emit(\'edit\')">编辑</button><slot /></section>',
         },
@@ -800,6 +805,24 @@ describe('配置文件格式识别与校验', () => {
 });
 
 describe('配置文件信息编辑', () => {
+  it('无 app.edit 权限时文件信息与文件内容编辑入口均置灰并带权限提示', async () => {
+    mocks.checkAppEdit.mockReturnValue({
+      allowed: false,
+      loading: false,
+      message: '你暂无编辑该应用配置的权限，请联系空间管理员申请。',
+    });
+    mocks.list.mockResolvedValue({ items: [savedFile] });
+    const view = await openEditor(false);
+
+    const contents = view.findAllComponents({ name: 'BkmsContent' });
+    expect(contents.length).toBeGreaterThanOrEqual(2);
+    for (const content of contents) {
+      expect(content.props('editDisabled')).toBe(true);
+      expect(content.props('editDisabledTips')).toBe('你暂无编辑该应用配置的权限，请联系空间管理员申请。');
+    }
+    expect(view.getComponent({ name: 'ConfigFileList' }).props('createDisabled')).toBe(true);
+  });
+
   it.each<[string, null | PublicView]>([
     ['未加载', null],
     ['不支持', { framework: 'taf', mods: { frameworkFile: { supported: false, reasonCode: 'invalid_stack' } } }],
