@@ -52,9 +52,6 @@ export const usePermissionStore = defineStore('permission', () => {
   const spaceStore = useSpaceStore();
   const userStore = useUserStore();
   const workspaceRoleError = computed(() => spaceRolesStore.loadStatus.isError);
-  const deployableEnvList = computed(() => appEnvAccessSource.deployableEnvList.value);
-  const envList = computed(() => appEnvAccessSource.envList.value);
-  const deployableEnvNames = computed(() => appEnvAccessSource.deployableEnvNames.value);
 
   function permissionLoadingResult(): PermissionResult {
     return { allowed: false, loading: true, message: buildPermissionMessage({ state: 'loading' }) };
@@ -76,7 +73,7 @@ export const usePermissionStore = defineStore('permission', () => {
 
   /** 将业务环境转换为 rules.ts 的判定目标；特性环境使用其来源标准环境。 */
   function toRoleTarget(target: PermissionEnvTarget): RoleTarget {
-    const standardEnvMap = buildStandardEnvMap(appEnvAccessSource.envList.value);
+    const standardEnvMap = buildStandardEnvMap(appEnvAccessSource.readEnvAccess({ withDeploy: false }).envList);
     if (target.kind === 'feature') {
       const sourceEnv = getFeatureSourceEnv(target, standardEnvMap);
       if (!sourceEnv) return { appID: appDetailStore.appID };
@@ -97,11 +94,9 @@ export const usePermissionStore = defineStore('permission', () => {
 
   /** 部署权限直接消费服务端 perm=deploy 结果，不再用角色规则重复推导。 */
   function getDeployPermission(target?: PermissionEnvTarget): PermissionResult {
-    // 成功结果由数据源缓存；失败后保持错误态，避免 check 重复触发请求，仅通过 retry 显式重试
-    if (!appEnvAccessSource.envLoadStatus.isError.value && !appEnvAccessSource.deployLoadStatus.isError.value) {
-      appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
-    }
-    if (appEnvAccessSource.envLoadStatus.isLoading.value || appEnvAccessSource.deployLoadStatus.isLoading.value) {
+    // 通过统一取值入口读缓存并触发必要的按需加载；失败后仅通过 retry 显式重试
+    const access = appEnvAccessSource.readEnvAccess({ withDeploy: true });
+    if (appEnvAccessSource.envLoadStatus.isLoading.value || access.isLoading) {
       return permissionLoadingResult();
     }
     if (appEnvAccessSource.envLoadStatus.isError.value) {
@@ -127,7 +122,7 @@ export const usePermissionStore = defineStore('permission', () => {
     }
 
     if (!target) {
-      if (appEnvAccessSource.envList.value.length === 0) {
+      if (access.envList.length === 0) {
         return {
           allowed: false,
           loading: false,
@@ -138,7 +133,7 @@ export const usePermissionStore = defineStore('permission', () => {
           }),
         };
       }
-      const allowed = appEnvAccessSource.deployableEnvNames.value.size > 0;
+      const allowed = access.deployableEnvNames.size > 0;
       return {
         allowed,
         loading: false,
@@ -146,13 +141,7 @@ export const usePermissionStore = defineStore('permission', () => {
       };
     }
 
-    const sourceEnv =
-      target.kind === 'feature'
-        ? getFeatureSourceEnv(target, buildStandardEnvMap(appEnvAccessSource.envList.value))
-        : null;
-    const allowed =
-      appEnvAccessSource.deployableEnvNames.value.has(target.name) ||
-      Boolean(sourceEnv?.name && appEnvAccessSource.deployableEnvNames.value.has(sourceEnv.name));
+    const allowed = access.deployableEnvNames.has(target.name);
     return {
       allowed,
       loading: false,
@@ -168,8 +157,23 @@ export const usePermissionStore = defineStore('permission', () => {
     return spaceRolesStore.fetchRolesList(workspaceID);
   }
 
+  /** 权限加载失败时重试；正常缓存数据不主动刷新。 */
   function retryAppEnvAccess() {
     return appEnvAccessSource.loadAppEnvAccess({ withDeploy: true });
+  }
+
+  /**
+   * 标记环境缓存失效，保留旧数据并作废在途请求。
+   * reload 为 true 时立即重拉两份数据，否则等下次读取权限时按需加载。
+   */
+  function invalidateAppEnvAccess({ reload = false }: { reload?: boolean } = {}) {
+    return appEnvAccessSource.invalidateAppEnvAccess({ reload });
+  }
+
+  /** 外部读取环境缓存的统一入口，读取前确保缓存有效。 */
+  function readAppEnvAccess() {
+    const access = appEnvAccessSource.readEnvAccess({ withDeploy: true });
+    return { deployableEnvNames: access.deployableEnvNames, envList: access.envList };
   }
 
   /** 判断权限目标是否为已有的具体环境。 */
@@ -234,7 +238,7 @@ export const usePermissionStore = defineStore('permission', () => {
   }
 
   /**
-   * [权限同步] 根据上下文准备对应数据源。
+   * 根据上下文准备对应数据源。
    * 空间变化只加载角色；应用变化只加载可见环境，部署范围由 check 内部按需加载。
    */
   watch(
@@ -247,9 +251,8 @@ export const usePermissionStore = defineStore('permission', () => {
 
   return {
     check,
-    deployableEnvList,
-    deployableEnvNames,
-    envList,
+    invalidateAppEnvAccess,
+    readAppEnvAccess,
     retryAppEnvAccess,
     retryWorkspaceRoles,
     workspaceRoleError,

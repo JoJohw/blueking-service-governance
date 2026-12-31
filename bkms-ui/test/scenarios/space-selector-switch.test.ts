@@ -18,7 +18,8 @@
 /**
  * 场景级测试：空间选择器切换空间时按路由 meta.spaceRedirect 决定落点。
  *
- * 覆盖：403 落应用列表、环境页落环境列表且不保留旧资源参数、未声明落点的页面保留当前页 → V = 3。
+ * 覆盖：403 落应用列表、环境页落环境列表且不保留旧资源参数、未声明落点的页面保留当前页、
+ * 端口池与健康诊断落环境列表、应用详情落应用列表、连续切换取最后一次落点、无落点且无 space 参数回退应用列表 → V = 8。
  */
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,5 +123,72 @@ describe('空间选择器：切换空间兜底', () => {
       params: { space: 'ws-2' },
       query: { activeTab: 'overview' },
     });
+  });
+
+  it('端口池页切换空间时回到目标空间环境列表且不携带旧环境参数', async () => {
+    mocks.route = {
+      meta: { spaceRedirect: 'env' },
+      name: 'clusterPortPool',
+      params: { envId: 'env-1', space: 'ws-1' },
+      query: { cluster: 'bcs-1' },
+    };
+    const wrapper = mount(SpaceSelector, mountOptions);
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+
+    (state.handleChangeSpace as (name: string) => void)('ws-2');
+
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'env', params: { space: 'ws-2' } });
+  });
+
+  it('集群健康诊断页切换空间时回到目标空间环境列表且不携带旧环境参数', async () => {
+    mocks.route = {
+      meta: { spaceRedirect: 'env' },
+      name: 'clusterHealthDiagnosis',
+      params: { envId: 'env-1', space: 'ws-1' },
+      query: { env: 'bkms-test-new' },
+    };
+    const wrapper = mount(SpaceSelector, mountOptions);
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+
+    (state.handleChangeSpace as (name: string) => void)('ws-2');
+
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'env', params: { space: 'ws-2' } });
+  });
+
+  it('应用详情切换空间时回到目标空间应用列表', async () => {
+    mocks.route = {
+      meta: { spaceRedirect: 'app' },
+      name: 'detail',
+      params: { appName: 'app-1', space: 'ws-1' },
+      query: { tab: 'deploy' },
+    };
+    const wrapper = mount(SpaceSelector, mountOptions);
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+
+    (state.handleChangeSpace as (name: string) => void)('ws-2');
+
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'app', params: { space: 'ws-2' } });
+  });
+
+  it('快速连续切换空间时最终落点与目标空间一致', async () => {
+    const wrapper = mount(SpaceSelector, mountOptions);
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+    const change = state.handleChangeSpace as (name: string) => void;
+
+    change('ws-2');
+    change('ws-3');
+
+    expect(mocks.replace).toHaveBeenLastCalledWith({ name: 'app', params: { space: 'ws-3' } });
+    expect(mocks.spaceStore.updateCurrentSpace).toHaveBeenLastCalledWith('ws-3');
+  });
+
+  it('无落点且无 space 参数的页面切换空间时回退到目标空间应用列表', async () => {
+    mocks.route = { meta: {}, name: '403', params: {}, query: {} };
+    const wrapper = mount(SpaceSelector, mountOptions);
+    const state = (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState;
+
+    (state.handleChangeSpace as (name: string) => void)('ws-2');
+
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'app', params: { space: 'ws-2' } });
   });
 });

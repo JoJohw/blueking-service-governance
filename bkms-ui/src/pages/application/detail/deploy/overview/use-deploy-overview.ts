@@ -295,8 +295,9 @@ export function useDeployOverview() {
    */
   const deployTargets = computed<DeployOverviewDeployTarget[]>(() => {
     const expectedByEnv = new Map(rows.value.map(row => [row.name, row.desiredCount ?? undefined]));
-    return permissionStore.envList
-      .filter(env => !!env.name && env.status !== 'NotReady' && permissionStore.deployableEnvNames.has(env.name))
+    const { envList, deployableEnvNames } = permissionStore.readAppEnvAccess();
+    return envList
+      .filter(env => !!env.name && env.status !== 'NotReady' && deployableEnvNames.has(env.name))
       .map(env => ({ env, effectiveReplicas: expectedByEnv.get(env.name || '') }));
   });
 

@@ -39,11 +39,20 @@ export function createAppEnvAccessSource() {
   const deployableEnvNames = computed(
     () => new Set(deployableEnvList.value.map(env => env.name).filter((name): name is string => !!name)),
   );
+  /**
+   * WHY：loadStatus 描述请求走到哪一步，stale 描述已拿到的数据是否过期，两者需要分开维护。
+   * REASON：
+   * 1. 业务变更只代表缓存过期，不代表正在请求；若复用 loadStatus 表达失效，reset 会丢掉已加载结论，也无法准确表达「旧数据可用但需重拉」；
+   * 2. 失效时只置 stale 可保留旧数据、重拉期间不闪空列表，而重拉的 loading 以及失败后「只能手动重试」的规则仍由 loadStatus 独立判断。
+   */
   const envLoadStatus = useLoadStatus();
   const deployLoadStatus = useLoadStatus();
+  const envStale = ref(false);
+  const deployStale = ref(false);
   const envRequestDedup = useRequestDedup<string>();
   const deployRequestDedup = useRequestDedup<string>();
 
+  /** 切换应用时清理旧环境范围和加载状态。 */
   function resetAppContext(targetAppID: string) {
     if (appID.value === targetAppID) return;
 
@@ -56,9 +65,11 @@ export function createAppEnvAccessSource() {
     envList.value = [];
     deployableEnvList.value = [];
 
-    // 重置加载状态
+    // 重置加载状态与缓存有效性
     envLoadStatus.reset();
     deployLoadStatus.reset();
+    envStale.value = false;
+    deployStale.value = false;
   }
 
   /** 可见环境列表失败时保留 error，不把失败伪装成空列表缓存。 */
@@ -68,55 +79,43 @@ export function createAppEnvAccessSource() {
       const list = await EnvService.listAppEnvs({ appID: targetAppID });
       if (!envRequestDedup.isCurrent(seq)) return;
       envList.value = list;
+      envStale.value = false;
       envLoadStatus.succeed();
     } catch {
       if (!envRequestDedup.isCurrent(seq)) return;
       envList.value = [];
+      envStale.value = true;
       envLoadStatus.fail();
     }
   }
 
-  /** 同一 app 的缓存或在途请求直接复用。 */
-  async function loadEnvList(targetAppID: string) {
-    if (envLoadStatus.isLoaded.value && !envLoadStatus.isError.value) return;
-    await envRequestDedup.run(targetAppID, seq => requestEnvList(targetAppID, seq));
-  }
-
   /** 可部署范围直接使用服务端 perm=deploy 结果，不由前端角色模板推导。 */
   async function requestDeployableEnvs(targetAppID: string, seq: number) {
+    deployLoadStatus.start();
     try {
       const list = await EnvService.listAppEnvs({ appID: targetAppID, perm: ENV_LIST.PERM_DEPLOY });
       if (!deployRequestDedup.isCurrent(seq)) return;
       deployableEnvList.value = list;
+      deployStale.value = false;
       deployLoadStatus.succeed();
     } catch {
       if (!deployRequestDedup.isCurrent(seq)) return;
       deployableEnvList.value = [];
+      deployStale.value = true;
       deployLoadStatus.fail();
     }
   }
 
-  /** 可部署范围同样复用已完成数据和在途请求。 */
-  async function loadDeployableEnvs(targetAppID: string) {
-    if (deployLoadStatus.isLoaded.value && !deployLoadStatus.isError.value) return;
-    await deployRequestDedup.run(targetAppID, seq => {
-      deployLoadStatus.start();
-      return requestDeployableEnvs(targetAppID, seq);
-    });
-  }
-
-  function updateEnvList(targetAppID: string, nextEnvList: EnvOutput[]) {
-    if (appID.value !== targetAppID) return;
+  /**
+   * 标记缓存失效；保留旧数据并作废在途请求。
+   * reload 为 true 时立即重拉两份数据，否则留待下次读取权限时按需加载。
+   */
+  async function invalidateAppEnvAccess({ reload = false }: { reload?: boolean } = {}) {
     envRequestDedup.invalidate();
-    envList.value = nextEnvList;
-    envLoadStatus.succeed();
-  }
-
-  function updateDeployableEnvs(targetAppID: string, nextEnvList: EnvOutput[]) {
-    if (appID.value !== targetAppID) return;
     deployRequestDedup.invalidate();
-    deployableEnvList.value = nextEnvList;
-    deployLoadStatus.succeed();
+    envStale.value = true;
+    deployStale.value = true;
+    if (reload) await loadAppEnvAccess({ withDeploy: true });
   }
 
   /** 先同步 app 上下文，再按需加载可见环境和部署范围。 */
@@ -127,18 +126,38 @@ export function createAppEnvAccessSource() {
       return;
     }
     resetAppContext(targetAppID);
-    await loadEnvList(targetAppID);
-    if (options.withDeploy) await loadDeployableEnvs(targetAppID);
+
+    const shouldLoadEnvList = envStale.value || !envLoadStatus.isLoaded.value;
+    const shouldLoadDeployableEnvs = options.withDeploy && (deployStale.value || !deployLoadStatus.isLoaded.value);
+
+    const requests: Promise<void>[] = [];
+    if (shouldLoadEnvList) {
+      requests.push(envRequestDedup.run(targetAppID, seq => requestEnvList(targetAppID, seq)));
+    }
+    if (shouldLoadDeployableEnvs) {
+      requests.push(deployRequestDedup.run(targetAppID, seq => requestDeployableEnvs(targetAppID, seq)));
+    }
+    await Promise.all(requests);
+  }
+
+  /** 权限环境数据统一取值入口：读前先确保缓存有效并触发必要加载。 */
+  function readEnvAccess(options: AppEnvAccessOptions = { withDeploy: true }) {
+    const withDeploy = options.withDeploy === true;
+    if (!envLoadStatus.isError.value && (!withDeploy || !deployLoadStatus.isError.value)) {
+      void loadAppEnvAccess({ withDeploy });
+    }
+    return {
+      deployableEnvNames: deployableEnvNames.value,
+      envList: envList.value,
+      isLoading: envLoadStatus.isLoading.value || (withDeploy && deployLoadStatus.isLoading.value),
+    };
   }
 
   return {
-    deployableEnvList,
-    deployableEnvNames,
     deployLoadStatus,
-    envList,
     envLoadStatus,
+    invalidateAppEnvAccess,
     loadAppEnvAccess,
-    updateDeployableEnvs,
-    updateEnvList,
+    readEnvAccess,
   };
 }

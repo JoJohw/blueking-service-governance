@@ -1395,7 +1395,8 @@
     envSelectRefreshKey.value += 1;
     deployOverviewRef.value?.load();
     fetchFeatureEnvList();
-    permissionStore.retryAppEnvAccess();
+    // [权限缓存数据同步] 特性环境变更影响可见环境与 perm=deploy，失效缓存并立即重拉。
+    void permissionStore.invalidateAppEnvAccess({ reload: true });
   }
 
   // 移除部署

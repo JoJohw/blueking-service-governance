@@ -122,6 +122,61 @@ describe('permission store', () => {
     expect(mocks.listAppEnvs).toHaveBeenCalledTimes(2);
   });
 
+  it('部署权限只认 perm=deploy 返回的环境，不使用来源环境兜底', async () => {
+    const sourceEnv: PermissionEnvTarget = { id: 'env-a', name: 'prod', type: 'production' };
+    const featureEnv: PermissionEnvTarget = {
+      id: 'feature-a',
+      kind: 'feature',
+      name: 'ETEST',
+      sourceEnvID: sourceEnv.id,
+      type: 'development',
+    };
+    mocks.listAppEnvs.mockImplementation(({ perm }: { perm?: string }) =>
+      Promise.resolve(perm === 'deploy' ? [sourceEnv] : [sourceEnv, featureEnv]),
+    );
+    const store = usePermissionStore();
+
+    store.check(PERMISSION_KEY.ENV_DEPLOY, featureEnv);
+    await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY, featureEnv).loading).toBe(false));
+
+    expect(store.check(PERMISSION_KEY.ENV_DEPLOY, featureEnv)).toMatchObject({ allowed: false, loading: false });
+  });
+
+  it('reload=true 时失效缓存并立即重拉可见和可部署环境列表', async () => {
+    const sourceEnv = { id: 'env-a', name: 'prod', type: 'production' };
+    const featureEnv = { id: 'feature-a', name: 'ETEST', kind: 'feature', type: 'development' };
+    mocks.listAppEnvs.mockImplementation(({ perm }: { perm?: string }) =>
+      Promise.resolve(perm === 'deploy' ? [sourceEnv, featureEnv] : [sourceEnv, featureEnv]),
+    );
+    const store = usePermissionStore();
+
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1));
+    await store.invalidateAppEnvAccess({ reload: true });
+
+    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(3);
+    expect(mocks.listAppEnvs).toHaveBeenNthCalledWith(2, { appID: 'app-a' });
+    expect(mocks.listAppEnvs).toHaveBeenNthCalledWith(3, { appID: 'app-a', perm: 'deploy' });
+    expect(store.check(PERMISSION_KEY.ENV_DEPLOY, featureEnv)).toMatchObject({ allowed: true, loading: false });
+  });
+
+  it('只标记失效时不立即请求，下次读取部署权限时再按需重拉', async () => {
+    const env = { id: 'env-a', name: 'prod', type: 'production' };
+    mocks.listAppEnvs.mockResolvedValue([env]);
+    const store = usePermissionStore();
+
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1));
+    await store.invalidateAppEnvAccess();
+
+    expect(mocks.listAppEnvs).toHaveBeenCalledTimes(1);
+
+    store.check(PERMISSION_KEY.ENV_DEPLOY, env);
+    await vi.waitFor(() => expect(mocks.listAppEnvs).toHaveBeenCalledTimes(3));
+
+    expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a' });
+    expect(mocks.listAppEnvs).toHaveBeenCalledWith({ appID: 'app-a', perm: 'deploy' });
+    expect(store.check(PERMISSION_KEY.ENV_DEPLOY, env)).toMatchObject({ allowed: true, loading: false });
+  });
+
   it('权限判断和成员管理共用一份角色请求与缓存', async () => {
     const roles: PermissionRole[] = [
       {
@@ -281,6 +336,22 @@ describe('permission store', () => {
       const store = usePermissionStore();
       await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).message).toBe('可部署环境加载失败，请重试'));
       expect(store.check(PERMISSION_KEY.ENV_DEPLOY).errorSource).toBe('deployable-env');
+    });
+
+    it('失败重试只重拉失败的那一份，不重拉已成功的数据', async () => {
+      mocks.listAppEnvs.mockImplementation(({ perm }: { perm?: string }) =>
+        perm === 'deploy'
+          ? Promise.resolve([{ id: 'env-a', name: 'prod', type: 'production' }])
+          : Promise.reject(new Error('network')),
+      );
+      const store = usePermissionStore();
+      await vi.waitFor(() => expect(store.check(PERMISSION_KEY.ENV_DEPLOY).errorSource).toBe('env-list'));
+      const callsBeforeRetry = mocks.listAppEnvs.mock.calls.length;
+
+      await store.retryAppEnvAccess();
+
+      expect(mocks.listAppEnvs).toHaveBeenCalledTimes(callsBeforeRetry + 1);
+      expect(mocks.listAppEnvs).toHaveBeenLastCalledWith({ appID: 'app-a' });
     });
   });
 });

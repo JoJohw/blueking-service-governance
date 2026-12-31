@@ -271,7 +271,7 @@
   </Skeleton>
   <CreateEnv
     v-model:is-show="isShowCreateEnv"
-    @confirm="handleGetEnvList"
+    @confirm="handleCreateEnvSuccess"
   />
   <!-- 公共环境变量 -->
   <PublicEnvVarsSideslider
@@ -493,6 +493,12 @@
         if (row.appIDs?.length) handleGoAppByEnv(row);
         break;
     }
+  }
+
+  async function handleCreateEnvSuccess() {
+    await handleGetEnvList();
+    // [权限缓存数据同步] 新建标准环境后失效权限环境缓存，等下次读取权限时按需加载。
+    await permissionStore.invalidateAppEnvAccess();
   }
 
   // 获取环境列表

@@ -62,7 +62,10 @@ vi.mock('~/components/cluster-selector/use-cluster-selector', async () => {
 });
 vi.mock('~/composables/use-env-manager', () => ({ envTypeAvatarColorMap: {}, envTypeTagClassMap: {} }));
 vi.mock('~/stores/permission', () => ({
-  usePermissionStore: () => ({ check: () => ({ allowed: true, loading: false, message: '' }) }),
+  usePermissionStore: () => ({
+    check: () => ({ allowed: true, loading: false, message: '' }),
+    invalidateAppEnvAccess: vi.fn(),
+  }),
 }));
 vi.mock('~/common/util', () => ({
   formatTimeByTimezone: (value: string) => value,

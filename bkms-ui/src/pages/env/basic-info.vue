@@ -500,7 +500,7 @@
     />
     <DeleteEnvAction
       ref="deleteEnvActionRef"
-      @deleted="router.push({ name: 'env', params: { space: workspaceId } })"
+      @deleted="handleEnvDeleted"
     />
   </Skeleton>
 </template>
@@ -739,6 +739,12 @@
     initCLusterHealth();
   }
 
+  async function handleEnvDeleted() {
+    // [权限缓存数据同步] 删除标准环境后失效权限环境缓存，等下次读取权限时按需加载。
+    await permissionStore.invalidateAppEnvAccess();
+    router.push({ name: 'env', params: { space: workspaceId.value } });
+  }
+
   // 更新环境信息的通用处理函数
   async function handleUpdate(apiCall: () => Promise<unknown>, changes: Partial<EnvDetailOutput>) {
     const savedEnvId = envId.value;
@@ -758,6 +764,8 @@
       });
 
       emits('update', envData.value);
+      // [权限缓存数据同步] 环境名称/类型变更后失效权限环境缓存；仅改集群配置不影响环境范围。
+      if ('type' in changes) await permissionStore.invalidateAppEnvAccess();
       initCLusterHealth();
     }
     return result;

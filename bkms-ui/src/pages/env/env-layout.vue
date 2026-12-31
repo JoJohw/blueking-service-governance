@@ -64,7 +64,7 @@
   </CustomNavigation>
   <CreateEnv
     v-model:is-show="isShowCreateEnv"
-    @confirm="envDetailStore.fetchEnvList()"
+    @confirm="handleCreateEnvSuccess"
   />
 </template>
 
@@ -156,6 +156,12 @@
   /** 打开侧栏前先收起环境选择下拉，避免浮层压在遮罩之上 */
   function handleCreateEnv() {
     isShowCreateEnv.value = true;
+  }
+
+  async function handleCreateEnvSuccess() {
+    await envDetailStore.fetchEnvList();
+    // [权限缓存数据同步] 新建标准环境后失效权限环境缓存，等下次读取权限时按需加载。
+    await permissionStore.invalidateAppEnvAccess();
   }
 
   async function loadCurrentEnv(envId: string) {

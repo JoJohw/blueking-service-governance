@@ -86,6 +86,10 @@ vi.mock('~/composables/use-env-manager', async () => {
   const { ref } = await import('vue');
   return { default: () => ({ envList: ref([]), handleGetEnvList: vi.fn().mockResolvedValue([]) }) };
 });
+// 本文件只验证启动命令交互，不验证权限；mock 掉权限判断避免 fail-closed 把编辑按钮置灰
+vi.mock('~/stores/permission', () => ({
+  usePermissionStore: () => ({ check: () => ({ allowed: true, loading: false, message: '' }) }),
+}));
 // 框架编辑器及侧栏布局不参与启动命令交互，保留父组件所需的公开契约。
 vi.mock('~/components/monaco-editor/ms-editor.vue', async () => {
   const { defineComponent } = await import('vue');
