@@ -82,7 +82,7 @@ export const useSpaceRolesStore = defineStore('spaceRoles', () => {
     if (!targetWorkspaceID) return;
     if (!force && workspaceID.value === targetWorkspaceID && loadStatus.status.value === 'loaded') return;
     resetWorkspaceContext(targetWorkspaceID);
-    return requestDedup.run(targetWorkspaceID, seq => requestRoles(targetWorkspaceID, seq));
+    return requestDedup.run(seq => requestRoles(targetWorkspaceID, seq));
   }
 
   /**

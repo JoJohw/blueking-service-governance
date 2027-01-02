@@ -36,8 +36,9 @@ export function createAppEnvAccessSource() {
   const appID = ref('');
   const envList = ref<EnvOutput[]>([]);
   const deployableEnvList = ref<EnvOutput[]>([]);
-  const deployableEnvNames = computed(
-    () => new Set(deployableEnvList.value.map(env => env.name).filter((name): name is string => !!name)),
+  // 与后端 perm=deploy 过滤一致，按环境 ID 匹配，不依赖工作空间内 name 唯一
+  const deployableEnvIds = computed(
+    () => new Set(deployableEnvList.value.map(env => env.id).filter((id): id is string => !!id)),
   );
   /**
    * WHY：loadStatus 描述请求走到哪一步，stale 描述已拿到的数据是否过期，两者需要分开维护。
@@ -49,8 +50,8 @@ export function createAppEnvAccessSource() {
   const deployLoadStatus = useLoadStatus();
   const envStale = ref(false);
   const deployStale = ref(false);
-  const envRequestDedup = useRequestDedup<string>();
-  const deployRequestDedup = useRequestDedup<string>();
+  const envRequestDedup = useRequestDedup();
+  const deployRequestDedup = useRequestDedup();
 
   /** 切换应用时清理旧环境范围和加载状态。 */
   function resetAppContext(targetAppID: string) {
@@ -132,10 +133,10 @@ export function createAppEnvAccessSource() {
 
     const requests: Promise<void>[] = [];
     if (shouldLoadEnvList) {
-      requests.push(envRequestDedup.run(targetAppID, seq => requestEnvList(targetAppID, seq)));
+      requests.push(envRequestDedup.run(seq => requestEnvList(targetAppID, seq)));
     }
     if (shouldLoadDeployableEnvs) {
-      requests.push(deployRequestDedup.run(targetAppID, seq => requestDeployableEnvs(targetAppID, seq)));
+      requests.push(deployRequestDedup.run(seq => requestDeployableEnvs(targetAppID, seq)));
     }
     await Promise.all(requests);
   }
@@ -147,7 +148,7 @@ export function createAppEnvAccessSource() {
       void loadAppEnvAccess({ withDeploy });
     }
     return {
-      deployableEnvNames: deployableEnvNames.value,
+      deployableEnvIds: deployableEnvIds.value,
       envList: envList.value,
       isLoading: envLoadStatus.isLoading.value || (withDeploy && deployLoadStatus.isLoading.value),
     };

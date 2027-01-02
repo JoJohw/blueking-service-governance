@@ -133,7 +133,7 @@ export const usePermissionStore = defineStore('permission', () => {
           }),
         };
       }
-      const allowed = access.deployableEnvNames.size > 0;
+      const allowed = access.deployableEnvIds.size > 0;
       return {
         allowed,
         loading: false,
@@ -141,7 +141,7 @@ export const usePermissionStore = defineStore('permission', () => {
       };
     }
 
-    const allowed = access.deployableEnvNames.has(target.name);
+    const allowed = access.deployableEnvIds.has(target.id);
     return {
       allowed,
       loading: false,
@@ -165,6 +165,14 @@ export const usePermissionStore = defineStore('permission', () => {
   /**
    * 标记环境缓存失效，保留旧数据并作废在途请求。
    * reload 为 true 时立即重拉两份数据，否则等下次读取权限时按需加载。
+   *
+   * 哪些环境变更必须调用本方法（缓存里是环境的 id/name/type 全量列表与 perm=deploy 结果）：
+   * 1. 新建标准环境 / 创建特性环境；
+   * 2. 删除标准环境 / 删除特性环境；
+   * 3. 修改环境 type（改名称、displayName、集群配置不影响判权，可失效也可不失效）。
+   * 新增环境变更入口时必须调用本方法，否则应用详情页内的部署权限判定会停留在旧环境集合上。
+   * 现有调用点：deploy.vue（特性环境增删）、env.vue / env-layout.vue（新建标准环境）、
+   * basic-info.vue（删除标准环境、修改环境类型）。
    */
   function invalidateAppEnvAccess({ reload = false }: { reload?: boolean } = {}) {
     return appEnvAccessSource.invalidateAppEnvAccess({ reload });
@@ -173,7 +181,7 @@ export const usePermissionStore = defineStore('permission', () => {
   /** 外部读取环境缓存的统一入口，读取前确保缓存有效。 */
   function readAppEnvAccess() {
     const access = appEnvAccessSource.readEnvAccess({ withDeploy: true });
-    return { deployableEnvNames: access.deployableEnvNames, envList: access.envList };
+    return { deployableEnvIds: access.deployableEnvIds, envList: access.envList };
   }
 
   /** 判断权限目标是否为已有的具体环境。 */

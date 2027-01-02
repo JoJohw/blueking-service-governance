@@ -20,8 +20,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { useRequestDedup } from '~/composables/use-request-dedup';
 
 describe('useRequestDedup', () => {
-  it('同 key 复用同一个在途请求，并在完成后允许重新请求', async () => {
-    const dedup = useRequestDedup<string>();
+  it('同上下文并发 run 复用同一个在途请求，完成后允许重新请求', async () => {
+    const dedup = useRequestDedup();
     let resolveRequest!: (value: string) => void;
     const request = vi.fn(
       () =>
@@ -30,34 +30,49 @@ describe('useRequestDedup', () => {
         }),
     );
 
-    const first = dedup.run('app-a', () => request());
-    const second = dedup.run('app-a', () => request());
+    const first = dedup.run(() => request());
+    const second = dedup.run(() => request());
+    expect(second).toBe(first);
     resolveRequest('first');
 
     await expect(second).resolves.toBe('first');
     expect(request).toHaveBeenCalledTimes(1);
 
-    await expect(dedup.run('app-a', () => Promise.resolve('second'))).resolves.toBe('second');
+    await expect(dedup.run(() => Promise.resolve('second'))).resolves.toBe('second');
     expect(request).toHaveBeenCalledTimes(1);
     await first;
   });
 
-  it('上下文失效后，旧请求不再是当前请求', async () => {
-    const dedup = useRequestDedup<string>();
+  it('invalidate 后在途请求过期，新 run 重新发起且不再复用旧 promise', async () => {
+    const dedup = useRequestDedup();
     let oldSequence = 0;
-    const oldRequest = dedup.run('app-a', sequence => {
+    let resolveOld!: (value: string) => void;
+    const oldRequest = dedup.run(sequence => {
       oldSequence = sequence;
-      return Promise.resolve('old');
+      return new Promise<string>(resolve => {
+        resolveOld = resolve;
+      });
     });
 
     dedup.invalidate();
-    const newRequest = dedup.run('app-b', sequence => {
+    const newRequest = dedup.run(sequence => {
       expect(dedup.isCurrent(sequence)).toBe(true);
       return Promise.resolve('new');
     });
 
+    resolveOld('old');
     await expect(oldRequest).resolves.toBe('old');
     await expect(newRequest).resolves.toBe('new');
     expect(dedup.isCurrent(oldSequence)).toBe(false);
+  });
+
+  it('共享 loading 状态用 next/isCurrent 保护，invalidate 后旧守卫失效', () => {
+    const dedup = useRequestDedup();
+    const seq = dedup.next();
+    expect(dedup.isCurrent(seq)).toBe(true);
+
+    dedup.invalidate();
+    expect(dedup.isCurrent(seq)).toBe(false);
+    expect(dedup.isCurrent(dedup.next())).toBe(true);
   });
 });

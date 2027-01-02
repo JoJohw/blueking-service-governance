@@ -16,39 +16,41 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-interface PendingRequest<Key, Result> {
-  key: Key;
-  promise: Promise<Result>;
-}
-
-/** 同 key 请求复用，并在上下文切换后丢弃旧响应。 */
-export function useRequestDedup<Key>() {
+/**
+ * 单活跃上下文的请求守卫：同上下文并发请求复用同一个在途 promise，上下文切换后丢弃旧响应。
+ *
+ * 契约：
+ * 1. 一个实例只服务一个数据源的一个上下文（如「当前 appID 的环境列表」）；
+ * 2. 切换上下文前必须先调用 invalidate()，否则 run 会复用旧上下文的在途结果；
+ * 3. next()/isCurrent() 保留给手动管理竞态的场景（如共享 loading 状态的保护）。
+ */
+export function useRequestDedup() {
   let sequence = 0;
-  const pending = new Map<Key, PendingRequest<Key, unknown>>();
+  let pending: { promise: Promise<unknown> } | null = null;
 
   function next() {
     sequence += 1;
     return sequence;
   }
 
-  function invalidate() {
-    sequence += 1;
-    pending.clear();
-  }
-
   function isCurrent(requestSequence: number) {
     return requestSequence === sequence;
   }
 
-  function run<Result>(key: Key, request: (requestSequence: number) => Promise<Result>) {
-    const existing = pending.get(key);
-    if (existing) return existing.promise as Promise<Result>;
+  /** 上下文切换或清理时调用：作废在途请求，下次 run 重新发起。 */
+  function invalidate() {
+    sequence += 1;
+    pending = null;
+  }
 
-    const requestSequence = ++sequence;
+  /** 当前上下文的 single-flight：在途则复用，否则发起并登记，完成后自动清除。 */
+  function run<Result>(request: (requestSequence: number) => Promise<Result>): Promise<Result> {
+    if (pending) return pending.promise as Promise<Result>;
+    const requestSequence = next();
     const promise = request(requestSequence).finally(() => {
-      if (pending.get(key)?.promise === promise) pending.delete(key);
+      if (pending?.promise === promise) pending = null;
     });
-    pending.set(key, { key, promise });
+    pending = { promise };
     return promise;
   }
 
